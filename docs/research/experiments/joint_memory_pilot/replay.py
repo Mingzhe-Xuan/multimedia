@@ -65,6 +65,7 @@ class Config:
     total_messages: int = 100
     batch_records: int = 12
     window_budget: WindowBudget | None = None
+    need_before_deadline: bool = False
 
     def __post_init__(self):
         if min(self.cache, self.uplink_period, self.downlink_period, self.ttl, self.batch_records) < 1:
@@ -229,8 +230,10 @@ def replay(
                 continue
             expires = candidate.tick + config.cache
             last_chance = expires < tick + config.uplink_period
-            order = (not last_chance, not (matched or local_match),
-                     -candidate.priority, expires, candidate.entity)
+            no_need = not (matched or local_match)
+            order = ((no_need, not last_chance) if config.need_before_deadline
+                     else (not last_chance, no_need))
+            order += (-candidate.priority, expires, candidate.entity)
             choices.append((order, candidate, matched))
         return sorted(choices, key=lambda choice: choice[0])
 
