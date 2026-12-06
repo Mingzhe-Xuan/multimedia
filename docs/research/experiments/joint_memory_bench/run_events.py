@@ -248,6 +248,7 @@ def main():
     parser.add_argument("--split", choices=("discovery", "holdout"))
     parser.add_argument("--dataset", choices=("herbench", "meminstream"))
     parser.add_argument("--max-query", type=float, default=float("inf"))
+    parser.add_argument("--features-only", action="store_true", help="Cache sampled frames without replaying policies")
     parser.add_argument("--setting", nargs=3, type=int, metavar=("CACHE", "BPS", "DELAY"), action="append",
                         help="Replay one specified setting from the standard grid")
     args = parser.parse_args()
@@ -266,7 +267,12 @@ def main():
                 or (args.dataset and asset["dataset"] != args.dataset)):
             continue
         observed = observe(Path(asset["path"]), args.stride, horizon, model, args.feature_cache)
-        record = evaluate(asset, observed, args.stride, regimes)
+        if args.features_only:
+            record = {"dataset": asset["dataset"], "video": asset["video"], "split": asset["split"],
+                      "frames": len(observed.times), "scenes": None,
+                      "source_features": str(observed.cache_path.resolve())}
+        else:
+            record = evaluate(asset, observed, args.stride, regimes)
         output["videos"].append(record)
         partial = args.output.with_suffix(args.output.suffix + ".part")
         partial.write_text(json.dumps(output, indent=2), encoding="utf-8")
