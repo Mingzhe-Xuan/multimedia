@@ -11,11 +11,11 @@ from .run_events import span_matching
 from .shot_qa import Clip, choose
 
 
-def answer(problem, selected):
+def answer(problem, selected, reader=choose):
     sim, orders, null = problem
     frames = np.asarray([i for i, _ in selected], dtype=int)
     quality = np.asarray([level for _, level in selected], dtype=int)
-    return choose(sim[:, quality, frames], orders, null, 0.08)
+    return reader(sim[:, quality, frames], orders, null, 0.08)
 
 
 def diagnostic(question, problem, times, known, setting, fixed):

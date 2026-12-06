@@ -72,6 +72,16 @@ def choose(similarity, orders, null, threshold):
     return max(orders, key=lambda i: alignment(similarity, orders[i])) if orders else None
 
 
+def choose_specific(similarity, orders, null, threshold):
+    if similarity.shape[1] < len(similarity):
+        return None
+    if null is not None and int((similarity.max(axis=1) < threshold).sum()) >= 2:
+        return null
+    # Remove a capture's shared affinity to all the competing descriptions.
+    distinctive = similarity - similarity.mean(axis=0, keepdims=True)
+    return max(orders, key=lambda i: alignment(distinctive, orders[i])) if orders else None
+
+
 class Clip:
     def __init__(self, weights, threads):
         torch.set_num_threads(threads)

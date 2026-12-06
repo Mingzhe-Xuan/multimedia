@@ -74,10 +74,12 @@ def known_history(record, models, vocabulary):
     cosine = np.einsum("ij,ij->i", observation.low[:-1], observation.low[1:])
     change[1:] = np.clip(2 * np.maximum(1 - cosine, observation.pixel_motion[1:]), 0, 1)
     edge_model, cloud_model, scale = models
+    concepts = np.sort(medium @ vocabulary.T, axis=1)
+    medium_confidence = concepts[:, -1] - concepts[:, -2]
     known = History(sizes, observation.low @ observation.low.T, low @ low.T,
                     np.stack((low @ medium.T, low @ high.T)), high @ high.T, change,
                     predict(edge_model, edge, scale), predict(cloud_model, cloud, scale),
-                    np.clip(target / scale, 0, 1), categories)
+                    np.clip(target / scale, 0, 1), categories, medium_confidence)
     return known, target / scale
 
 
@@ -100,7 +102,7 @@ def qa_similarity(asset, frames, network):
     return problems
 
 
-def score(asset, problems, receipt, times, setting):
+def score(asset, problems, receipt, times, setting, reader=choose):
     questions = []
     for question in asset["questions"]:
         selected = latest_versions(receipt, times, setting.stride, question["query"])
@@ -114,7 +116,7 @@ def score(asset, problems, receipt, times, setting):
             sim, alternatives, none = problems[question["id"]]
             capture = np.asarray([i for i, _ in selected], dtype=int)
             fidelity = np.asarray([q for _, q in selected], dtype=int)
-            prediction = choose(sim[:, fidelity, capture], alternatives, none, 0.08)
+            prediction = reader(sim[:, fidelity, capture], alternatives, none, 0.08)
         questions.append({"id": question["id"], "targets": len(labels),
                           "hits": span_matching(labels, keep, setting.stride / 2),
                           "refined": span_matching(labels, refined, setting.stride / 2),
