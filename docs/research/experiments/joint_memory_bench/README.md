@@ -34,6 +34,36 @@ HERBench Lite-v2 提供 68 段视频和 1,971 道多证据问答。实际核对�
 
 已按归档区间取得并解码一段 152.43 秒的 HD-EPIC 原始视频。它在 Lite-v2 中有 17 道题，其中 12 道有至少三个不同时间标记。该文件为 `HD_EPIC/P03/P03-20240217-152152.mp4`，对应 `videos/videos.tar.part.00` 的字节区间 `8151122432–8276083088`，包括两端。提取文件的 SHA-256 为 `0f38b2ae4d8e37cf7a8760f4b62e59da8dd7c9b848f6876679d4b9a7909d92bb`。
 
+## 通用多事件回放协议
+
+`event_data.py` 读取原始视频索引并关联标注。HERBench 以官方记录的片长作为查询时刻，这是本实验补充的在线协议。MemInStream 沿用官方查询时刻。初轮为 HERBench 11 段、270 问和 MemInStream 12 段、12 问。HERBench 以视频划分，HD-EPIC 三段分别来自 P01、P02 和 P03，电影视频按路径哈希固定划分。MemInStream 的三个较长前缀曾用于此前的原型检查，文中的长视频比较视为探索性诊断。[HERBench](https://huggingface.co/datasets/DanBenAmi/HERBench) · [MemInStream](https://github.com/HKUST-LongGroup/MemInStream)
+
+`event_vision.py` 每两秒从真实流取一帧，从 84 像素输入提取端侧 DINOv2 特征，从实际发送的 JPEG 以 224 像素输入提取云侧特征。云端状态只由已抵达的观测更新；同一场景内出现明显变化或端云判断分歧时，可以请求后续稳定帧以核验状态。`run_events.py` 对比均匀上传、偏好最新帧、像素变化、端侧和高分辨率预读的新颖性策略、端侧自行跟进和云端覆盖确认。软排序给匹配需求加 0.12 分，优先保留即将到期的候选，重试间隔覆盖模拟往返时延。缓存为 12 或 30 秒，双向应用层速率上限为 1,400 或 2,800 字节/秒，按 20 秒窗口结算。真实 JPEG 及消息元数据计费。模拟上行为 2 秒，下行为 0 或 4 秒。DINOv2 以固定提交 `ed25f3a31f01632728cabb09d1542f84ab7b0056` 加载。[DINOv2-small](https://huggingface.co/facebook/dinov2-small)
+
+证据评价以提问时已到云的帧为准。每帧最多命中一个标注区间，点标注允许正负 1 秒。保留结果包括命中标记数、完整覆盖的问题数、双向实际字节、下行申请与完成数。全采样证据上界计入全部查询前采样帧。按需拉取上界允许读取请求抵达时仍留在缓存中的全部查询前帧，忽略带宽和返回时延。
+
+`shot_qa.py` 在提问后使用同一个冻结 TinyCLIP 从各策略留存的帧回答 HERBench Temporal Shot Ordering 原题。将原题的多个描述分别编码，按每个候选顺序寻找得分最高的严格递增帧匹配。排除选项只用发现集全前缀校准。`--action-only` 对 MemInStream 的 Sequential Action Integration 使用同一读出，要求各选项为相同动作的排列。近期 30 秒、全前缀和仅在标注区间中的帧是三个诊断输入。`event_qa.py` 另以冻结 SmolVLM-500M 比较九题的标注、均匀前缀、近期帧和纯文字输入。该小样本中，标注帧只答对 HERBench 的 1/6 和 MemInStream 的 1/3。TinyCLIP 以固定提交 `95ec8197b3f2fe7f747865c61ca556cf0768b2f7` 加载。[TinyCLIP](https://huggingface.co/wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M)
+
+## 通用多事件回放结果
+
+HERBench 七段初轮确认视频共 173 问、674 项标记。表中两档缓存都使用 2,800 字节/秒和 4 秒下行。按 30 秒缓存发现集证据提升选中的 `joint-transition` 在确认集未延续提升。12 秒缓存上的 `joint-disagreement-soft` 小幅增加覆盖，额外使用 977 字节，43 道顺序题准确数持平。
+
+| 缓存 | 联合策略 | 标记召回 | 全证据覆盖 | 原题答对 |
+| --- | --- | ---: | ---: | ---: |
+| 12 秒 | `joint-disagreement-soft` | 418 / 674 | 49 / 173 | 32 / 43 |
+| 12 秒 | `coverage` | 415 / 674 | 47 / 173 | 32 / 43 |
+| 30 秒 | `joint-transition` | 375 / 674 | 32 / 173 | 23 / 43 |
+| 30 秒 | `coverage` | 376 / 674 | 27 / 173 | 25 / 43 |
+| 30 秒 | `pixel-change` | 394 / 674 | 30 / 173 | 18 / 43 |
+
+在 43 道确认顺序题中，全前缀答对 30 道，近期 30 秒答对 14 道。仅提供标注区间帧时答对 19 道，有 23 道因可选帧不足而弃答。该读出下，保留全部帧与只保留标注帧都不构成问答得分上界。
+
+在读出初轮确认问答分数前，冻结筛选得到的 12 秒设置，于下一批哈希排序的 6 段未查看视频上复验。该批有 160 道标注题和 635 项标记。`joint-disagreement-soft` 与 `coverage` 在六段视频中逐段持平，两组均留存 240/635 项标记，11 道原题具备完整证据。联合组发送 8 次需求，完成 0 次，开销为 2,414,383 字节，`coverage` 为 2,413,566 字节。两组在 52 道顺序题上每题预测相同，均答对 22 道。全前缀与近期 30 秒分别答对 18 和 8 道。因此，初轮的小幅证据差值没有复现。
+
+补充的 `coverage-direct` 每收到一个新时刻的观测即确认覆盖，无需等待状态核验。固定配置下，它同样留存 240/635 项标记并答对 22/52，开销为 2,414,384 字节。原 `coverage` 组使用与联合组相同的核验过程，但仅发送覆盖确认。两个覆盖对照在复验中的结论一致。
+
+MemInStream 的三段最长前缀为 630、630 和 1,195 秒。采用 12 秒缓存、2,800 字节/秒和 4 秒下行，在三个视频上 `joint-transition` 与 `uniform-latest` 均保留 12/12 项，按需拉取上界为 0/12。两段 630 秒视频的动作选项可用固定顺序读出，联合、`coverage` 和其他强对照均能答对 2/2；近期 30 秒为 0/2。第三段的选项是连续文字，未进入此动作排列读出。现有结果支持长视频中的主动留存，在完整问答中尚未获得可复现的双向增益。
+
 ## 运行
 
 依赖 PyAV、NumPy、ONNX Runtime、RapidOCR 1.4.4 及其依赖。在工作区根目录运行。
@@ -44,4 +74,26 @@ python -B -m docs.research.experiments.joint_memory_bench.fetch "$cache/sample" 
 python -B -m docs.research.experiments.joint_memory_bench.run "$cache/sample/manifest.json" "$cache/discovery_dense.json" --split discovery --detector-size 640 --stride 0.25 --uplink-seconds 0.25
 python -B -m docs.research.experiments.joint_memory_bench.run "$cache/sample/manifest.json" "$cache/holdout_dense.json" --split holdout --detector-size 640 --stride 0.25 --uplink-seconds 0.25
 python -B -m docs.research.experiments.joint_memory_bench.screen_herbench "$cache/herbench_lite_v2.parquet"
+```
+
+多事件回放另需 PyTorch、Transformers、PyArrow 和模型配置/权重。HERBench 需要在缓存中预置 `herbench_lite_v2.parquet`、作者的 `herbench_video_metadata.json` 及包含 HD-EPIC 文件原始区间的 `herbench_sample/event_sources.json`。`fetch_herbench` 将同一哈希排序下的电影视频补入该索引。MemInStream 复用 [先前试验](../joint_memory_pilot/README.md) 已校验的视频和标注缓存。普通 Git 不包含这些文件或运行产物。
+
+此次执行使用 Python 3.12、PyTorch 2.11.0 CPU、Transformers 4.57.3、PyAV 13.1.0、Pillow 11.1.0、NumPy 1.26.4 和 PyArrow 22.0.0。复验先运行 `fetch_herbench --count 14 --max-mib 60`，从新清单中取原 23 段清单之外的 6 段 HERBench，均作为 `holdout`。用相同 `run_events` 参数生成复验结果，`shot_qa` 传入 `--threshold 0.08` 固定首次发现集的阈值。
+
+三个 HD-EPIC 源文件均来自 `videos/videos.tar.part.00`，文件字节区间包含两端。索引以 `source`（如 `HD_EPIC/P03/P03-20240217-152152.mp4`）、`local_video`、`sha256`、`range` 和 `split` 记录。
+
+| 参与者及文件 | 字节区间 | SHA-256 | 划分 |
+| --- | --- | --- | --- |
+| P03-20240217-152152.mp4 | `8151122432–8276083088` | `0f38b2ae4d8e37cf7a8760f4b62e59da8dd7c9b848f6876679d4b9a7909d92bb` | `discovery` |
+| P01-20240204-120411.mp4 | `3184948736–3433441825` | `e67c136cc0d7b34075eb33da1f0fa22e707d9f10b82e825d444decfeae195d6e` | `holdout` |
+| P02-20240211-100250.mp4 | `5810279424–6001704470` | `c97641b41acd064c774777c81e3e52b4c97008d9c1b0bab7a65279524d8ad7a1` | `holdout` |
+
+```powershell
+python -B -m docs.research.experiments.joint_memory_bench.fetch_herbench $cache --count 8 --max-mib 60
+python -B -m docs.research.experiments.joint_memory_bench.event_data "$cache/event_manifest_extended.json"
+python -B -m docs.research.experiments.joint_memory_bench.run_events "$cache/event_manifest_extended.json" "$cache/event_shot_discovery.json" --weights "$cache/dinov2-small" --split discovery --dataset herbench
+python -B -m docs.research.experiments.joint_memory_bench.run_events "$cache/event_manifest_extended.json" "$cache/event_shot_confirmation.json" --weights "$cache/dinov2-small" --split holdout --dataset herbench
+python -B -m docs.research.experiments.joint_memory_bench.run_events "$cache/event_manifest_extended.json" "$cache/event_mem_confirmation.json" --weights "$cache/dinov2-small" --split holdout --dataset meminstream
+python -B -m docs.research.experiments.joint_memory_bench.shot_qa "$cache/event_manifest_extended.json" "$cache/event_shot_discovery.json" "$cache/event_shot_confirmation.json" --weights "$cache/tinyclip-40m" --output "$cache/shot_qa.json"
+python -B -m docs.research.experiments.joint_memory_bench.shot_qa "$cache/event_manifest_extended.json" "$cache/event_mem_confirmation.json" --weights "$cache/tinyclip-40m" --output "$cache/action_qa.json" --action-only
 ```

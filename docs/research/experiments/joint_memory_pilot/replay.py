@@ -66,12 +66,16 @@ class Config:
     batch_records: int = 12
     window_budget: WindowBudget | None = None
     need_before_deadline: bool = False
+    need_bonus: float | None = None
+    space_retries: bool = False
 
     def __post_init__(self):
         if min(self.cache, self.uplink_period, self.downlink_period, self.ttl, self.batch_records) < 1:
             raise ValueError("Cache, periods, TTL, and batch capacity must be positive")
         if min(self.uplink_delay, self.downlink_delay, self.total_bytes, self.total_messages) < 0:
             raise ValueError("Delays and budgets must be nonnegative")
+        if self.need_bonus is not None and self.need_bonus < 0:
+            raise ValueError("Need priority boost must be nonnegative")
 
 
 @dataclass
@@ -118,6 +122,8 @@ def replay(
     *,
     close_tick: int | None = None,
     query_needs: dict[int, list[tuple[str, int, str]]] | None = None,
+    edge_priority: Callable[[Candidate], float] | None = None,
+    sent: Callable[[Candidate], None] | None = None,
 ):
     """Replay causal observations; only the cloud call receives uploaded image bytes."""
     if policy not in {"A", "B", "C", "local-need", "query-pull"}:
@@ -132,6 +138,7 @@ def replay(
     edge_records = {}
     sent_versions = {}
     matched_uploads = set()
+    retry_after = {}
     fulfilled = set()
     local_followup = set()
     window_start_bytes = 0
@@ -221,6 +228,9 @@ def replay(
         choices = []
         for candidate in buffer:
             matched = edge_knows("need", candidate, candidate.cue, tick)
+            need_key = ("need", *candidate.scope, candidate.cue)
+            if config.space_retries and tick < retry_after.get(need_key, 0):
+                matched = False
             if policy == "query-pull" and not matched:
                 continue
             local_match = (policy == "local-need" and candidate.cue == "check"
@@ -231,9 +241,14 @@ def replay(
             expires = candidate.tick + config.cache
             last_chance = expires < tick + config.uplink_period
             no_need = not (matched or local_match)
-            order = ((no_need, not last_chance) if config.need_before_deadline
-                     else (not last_chance, no_need))
-            order += (-candidate.priority, expires, candidate.entity)
+            priority = edge_priority(candidate) if edge_priority else candidate.priority
+            if config.need_bonus is not None:
+                order = (not last_chance,)
+                priority += config.need_bonus * (not no_need)
+            else:
+                order = ((no_need, not last_chance) if config.need_before_deadline
+                         else (not last_chance, no_need))
+            order += (-priority, expires, candidate.entity)
             choices.append((order, candidate, matched))
         return sorted(choices, key=lambda choice: choice[0])
 
@@ -270,8 +285,13 @@ def replay(
             result.trace.append({"time": tick, "action": "upload", "captured": candidate.tick,
                                  "key": candidate.scope, "cue": candidate.cue, "matched": matched})
             buffer.remove(candidate)
+            if sent:
+                sent(candidate)
             if matched:
                 key = ("need", *candidate.scope, candidate.cue)
+                if config.space_retries:
+                    round_trip = config.uplink_delay + config.downlink_period + config.downlink_delay
+                    retry_after[key] = tick + max(config.uplink_period, round_trip)
                 if key not in matched_uploads:
                     matched_uploads.add(key)
                     result.needs_matched += 1
