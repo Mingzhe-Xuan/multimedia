@@ -25,6 +25,7 @@ class Reading:
     fact: str | None = None
     needs: str | None = None
     resolves: str | None = None
+    capture_window: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -36,10 +37,20 @@ class Record:
     expires: int
     version: int
     active: bool = True
+    capture_window: tuple[int, int] | None = None
 
     @property
     def key(self):
         return self.kind, self.entity, self.episode, self.value
+
+    def includes_capture(self, tick):
+        return self.capture_window is None or self.capture_window[0] <= tick <= self.capture_window[1]
+
+    def wire_value(self):
+        fields = asdict(self)
+        if self.capture_window is None:
+            fields.pop("capture_window")
+        return fields
 
 
 @dataclass(frozen=True)
@@ -171,17 +182,24 @@ def replay(
             send_record(Record("coverage", entity, episode, candidate.signature,
                                tick + config.ttl, tick))
         if policy == "C" and reading.needs is not None:
-            need = Record("need", entity, episode, reading.needs, tick + config.ttl, tick)
+            window = reading.capture_window
+            expires = tick + config.ttl if window is None else min(tick + config.ttl, window[1] + config.cache)
+            need = Record("need", entity, episode, reading.needs, expires, tick, capture_window=window)
             previous_need = cloud_records.get(need.key)
-            if previous_need is None or previous_need.active:
+            new_window = window is not None and previous_need is not None and previous_need.expires < tick
+            if expires >= tick and (previous_need is None or previous_need.active or new_window):
                 send_record(need)
         need_key = ("need", entity, episode, reading.resolves)
         need = cloud_records.get(need_key)
-        if reading.fact is not None and need is not None and need.active:
+        if (reading.fact is not None and need is not None and need.active
+                and need.includes_capture(candidate.tick)):
+            if matched is not None and matched.capture_window != need.capture_window:
+                return
             send_record(Record("need", entity, episode, need.value, need.expires, tick, False))
-            if (matched and candidate.cue == reading.resolves and need_key not in fulfilled
+            request = (*need_key, need.capture_window)
+            if (matched and candidate.cue == reading.resolves and request not in fulfilled
                     and tick <= need.expires + config.uplink_delay):
-                fulfilled.add(need_key)
+                fulfilled.add(request)
                 result.needs_fulfilled += 1
 
     def receive_feedback(tick):
@@ -207,10 +225,10 @@ def replay(
         for record in available:
             if len(batch) == config.batch_records:
                 break
-            if fits(len(json_bytes([asdict(r) for r in batch] + [asdict(record)]))):
+            if fits(len(json_bytes([r.wire_value() for r in batch] + [record.wire_value()]))):
                 batch.append(record)
         if batch:
-            cost = len(json_bytes([asdict(r) for r in batch]))
+            cost = len(json_bytes([r.wire_value() for r in batch]))
             result.downlink_bytes += cost
             result.downtimes.append(tick)
             result.wire.append((tick, cost))
@@ -220,23 +238,26 @@ def replay(
                 result.trace.append({"time": tick, "action": "feedback-sent", "key": record.key})
             updates.append((tick + config.downlink_delay, batch))
 
-    def edge_knows(kind, candidate, value, tick):
+    def relevant_record(kind, candidate, value, tick):
         record = edge_records.get((kind, *candidate.scope, value))
-        return record is not None and record.active and record.expires >= tick
+        if (record is not None and record.active and record.expires >= tick
+                and record.includes_capture(candidate.tick)):
+            return record
+        return None
 
     def available_uploads(tick):
         choices = []
         for candidate in buffer:
-            matched = edge_knows("need", candidate, candidate.cue, tick)
+            matched = relevant_record("need", candidate, candidate.cue, tick)
             need_key = ("need", *candidate.scope, candidate.cue)
             if config.space_retries and tick < retry_after.get(need_key, 0):
-                matched = False
+                matched = None
             if policy == "query-pull" and not matched:
                 continue
             local_match = (policy == "local-need" and candidate.cue == "check"
                            and candidate.scope in local_followup)
             if (not (matched or local_match or candidate.changed)
-                    and edge_knows("coverage", candidate, candidate.signature, tick)):
+                    and relevant_record("coverage", candidate, candidate.signature, tick)):
                 continue
             expires = candidate.tick + config.cache
             last_chance = expires < tick + config.uplink_period
@@ -283,17 +304,18 @@ def replay(
             result.uptimes.append(tick)
             result.wire.append((tick, cost))
             result.trace.append({"time": tick, "action": "upload", "captured": candidate.tick,
-                                 "key": candidate.scope, "cue": candidate.cue, "matched": matched})
+                                 "key": candidate.scope, "cue": candidate.cue, "matched": matched is not None})
             buffer.remove(candidate)
             if sent:
                 sent(candidate)
             if matched:
-                key = ("need", *candidate.scope, candidate.cue)
+                key = matched.key
                 if config.space_retries:
                     round_trip = config.uplink_delay + config.downlink_period + config.downlink_delay
                     retry_after[key] = tick + max(config.uplink_period, round_trip)
-                if key not in matched_uploads:
-                    matched_uploads.add(key)
+                request = (*key, matched.capture_window)
+                if request not in matched_uploads:
+                    matched_uploads.add(request)
                     result.needs_matched += 1
             if policy == "local-need" and candidate.cue == "open":
                 local_followup.add(candidate.scope)

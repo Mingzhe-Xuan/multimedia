@@ -82,6 +82,37 @@ class ReceiverMemory:
         return Reading(fact=f"state-{nearest}", resolves=resolves)
 
 
+class GapMemory(ReceiverMemory):
+    def __init__(self, high, config, min_shift):
+        super().__init__(high, None, config.ttl)
+        self.cache = config.cache
+        self.min_shift = min_shift
+        self.gaps = {}
+
+    def read(self, candidate):
+        scope = candidate.scope
+        previous = self.last.get(scope)
+        gap = self.gaps.get(scope)
+        if previous is not None and candidate.tick <= previous.tick:
+            if gap is None or candidate.cue != "check" or not gap[0] < candidate.tick < gap[1]:
+                return Reading()
+            distances = 1 - self.high[list(gap)] @ self.high[candidate.tick]
+            if float(distances.min()) <= 0.055:
+                return self.confirm(candidate)
+            self.gaps.pop(scope)
+            return self.confirm(candidate, "check")
+        self.last[scope] = candidate
+        observed = self.confirm(candidate)
+        if gap is not None and gap[1] - 1 + self.cache >= candidate.tick:
+            return observed
+        if previous is None or candidate.tick <= previous.tick + 1:
+            return observed
+        if 1 - self.high[previous.tick] @ self.high[candidate.tick] < self.min_shift:
+            return observed
+        self.gaps[scope] = (previous.tick, candidate.tick)
+        return Reading(fact=observed.fact, needs="check", capture_window=(previous.tick + 1, candidate.tick - 1))
+
+
 def span_matching(windows, selected_times, tolerance):
     """Maximum cardinality matching of timestamps to annotated intervals."""
     ordered = sorted(selected_times)
@@ -146,9 +177,14 @@ def comparison(stream, observed, questions, stride, config):
         ("joint-disagreement", "C", observed.low, "disagreement", config),
         ("joint-transition-soft", "C", observed.low, "transition", soft),
         ("joint-disagreement-soft", "C", observed.low, "disagreement", soft),
+        ("joint-backfill-always", "C", observed.low, "gap-always", soft),
+        ("joint-backfill", "C", observed.low, "gap", soft),
     ):
         chooser = SenderMemory(features) if features is not None else None
-        receiver = ReceiverMemory(observed.high, request, config.ttl)
+        if request in {"gap-always", "gap"}:
+            receiver = GapMemory(observed.high, config, 0.15 if request == "gap" else -1.0)
+        else:
+            receiver = ReceiverMemory(observed.high, request, config.ttl)
         if label == "uniform":
             edge_priority = lambda _: 0.0
         elif label == "uniform-latest":
@@ -168,6 +204,8 @@ def comparison(stream, observed, questions, stride, config):
             "matched": outcome.needs_matched, "fulfilled": outcome.needs_fulfilled,
             "arrivals": [[e["captured"], e["time"] + config.uplink_delay]
                          for e in outcome.trace if e["action"] == "upload"],
+            "need_arrivals": [[e["captured"], e["time"] + config.uplink_delay]
+                              for e in outcome.trace if e["action"] == "upload" and e["matched"]],
             "questions": summarize(questions, selections, stride / 2),
         }
     return rows
