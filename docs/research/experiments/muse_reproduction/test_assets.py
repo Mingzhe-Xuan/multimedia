@@ -1,15 +1,19 @@
 from contextlib import nullcontext
 from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
+import tarfile
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from .fetch_model import download_weight
+from .fetch_longvideobench import extract_validation
+from .fetch_model import download_file
 from .fetch_video_mme import archive_entries, BoundedRemoteZip, RemoteZip
+from .fetch_wheelhouse import official_url, read_checksums, supported_url
 
 
 class WeightServer:
@@ -37,7 +41,7 @@ class AssetTests(unittest.TestCase):
             payload = b'0123456789'
             partial.write_bytes(payload[:3])
             session = WeightServer(payload)
-            download_weight(session, 'unused', output, len(payload), sha256(payload).hexdigest(), range_size=4)
+            download_file(session, 'unused', output, len(payload), sha256(payload).hexdigest(), range_size=4)
             self.assertEqual(session.requests, [(3, 6), (7, 9)])
             self.assertEqual(output.read_bytes(), payload)
             self.assertFalse(partial.exists())
@@ -47,11 +51,66 @@ class AssetTests(unittest.TestCase):
             output = Path(tmp) / 'model.safetensors'
             payload = b'0123456789'
             with self.assertRaisesRegex(OSError, 'stalled'):
-                download_weight(WeightServer(payload, wrong_range=True), 'unused', output, len(payload), 'invalid')
+                download_file(WeightServer(payload, wrong_range=True), 'unused', output, len(payload), 'invalid')
             self.assertEqual(output.with_suffix('.safetensors.part').stat().st_size, 0)
             with self.assertRaisesRegex(OSError, 'SHA-256 mismatch'):
-                download_weight(WeightServer(payload), 'unused', output, len(payload), 'invalid')
+                download_file(WeightServer(payload), 'unused', output, len(payload), 'invalid')
             self.assertFalse(output.exists())
+
+    def test_longvideobench_extracts_only_validation_members_across_parts(self):
+        container = BytesIO()
+        payload = b'validation' * 1024
+        with tarfile.open(fileobj=container, mode='w') as archive:
+            for name, content in (('videos/a.mp4', payload), ('videos/b.mp4', b'excluded')):
+                member = tarfile.TarInfo(name)
+                member.size = len(content)
+                archive.addfile(member, BytesIO(content))
+        raw = container.getvalue()
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            annotation = root / 'lvb_val.json'
+            row = {'video_path': 'a.mp4', 'candidates': ['yes', 'no'], 'correct_choice': 0,
+                   'question_category': 'test', 'question': 'Is this validation?'}
+            annotation.write_text(json.dumps([row]), encoding='utf-8')
+            parts = [root / 'first', root / 'second']
+            parts[0].write_bytes(raw[:2049])
+            parts[1].write_bytes(raw[2049:])
+            extract_validation(root, parts)
+            self.assertEqual((root / 'videos' / 'a.mp4').read_bytes(), payload)
+            self.assertFalse((root / 'videos' / 'b.mp4').exists())
+            manifest = json.loads((root / 'validation-media.json').read_text(encoding='utf-8'))
+            self.assertEqual(manifest['videos'], [
+                {'video': 'videos/a.mp4', 'bytes': len(payload), 'sha256': sha256(payload).hexdigest()}
+            ])
+            annotation.write_text(json.dumps([dict(row, video_path='missing.mp4')]), encoding='utf-8')
+            with self.assertRaisesRegex(FileNotFoundError, '1 validation videos missing'):
+                extract_validation(root, parts)
+
+    def test_wheel_sources_match_the_filename_host_and_expected_digest(self):
+        digest = 'a' * 64
+        pypi_name = 'pkg-1.0-py3-none-any.whl'
+        pypi = 'https://files.pythonhosted.org/packages/' + pypi_name
+        torch_name = 'torch-2.7.1+cu128-cp310-cp310-manylinux_2_28_x86_64.whl'
+        torch = 'https://download.pytorch.org/whl/cu128/' + torch_name.replace('+', '%2B')
+        response = SimpleNamespace(raise_for_status=lambda: None,
+                                   json=lambda: {'urls': [{'filename': pypi_name, 'url': pypi,
+                                                          'digests': {'sha256': digest}}]},
+                                   text=f'<a href="{torch}#sha256={digest}">wheel</a>')
+        session = SimpleNamespace(get=lambda *args, **kwargs: response)
+        self.assertEqual(official_url(session, pypi_name, digest), pypi)
+        self.assertEqual(official_url(session, torch_name, digest), torch)
+        self.assertFalse(supported_url(pypi.replace('files.pythonhosted.org', 'example.com'), pypi_name))
+        with self.assertRaisesRegex(ValueError, 'No official source'):
+            official_url(session, pypi_name, 'b' * 64)
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            checksums = directory / 'SHA256SUMS'
+            row = f'{digest}  {pypi_name}\n'
+            checksums.write_text(row, encoding='ascii')
+            self.assertEqual(read_checksums(directory), {pypi_name: digest})
+            checksums.write_text(row * 2, encoding='ascii')
+            with self.assertRaisesRegex(ValueError, 'duplicate'):
+                read_checksums(directory)
 
     def test_video_selection_uses_only_requested_names_and_rejects_duplicates(self):
         with TemporaryDirectory() as tmp:

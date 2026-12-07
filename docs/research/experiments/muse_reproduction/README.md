@@ -16,6 +16,8 @@ An author-maintained Muse implementation has yet to be located. The public descr
 
 The Linux x86_64 Python 3.10 environment uses [requirements-cu128.txt](requirements-cu128.txt) with the official PyTorch CUDA 12.8 wheel index. The file explicitly lists CUDA dependencies so it can also resolve a Linux wheelhouse on Windows. On Guqq3, install from the verified wheelhouse using `pip install --no-index --find-links "$wheelhouse" -r "$requirements"`. The official [PyTorch 2.7 release](https://pytorch.org/blog/pytorch-2-7/) describes Blackwell support.
 
+For direct transfer from the official wheel hosts, run `python -m docs.research.experiments.muse_reproduction.fetch_wheelhouse index "$wheelhouse"` with the original wheels and their `SHA256SUMS`. Transfer `SHA256SUMS` and `official-wheel-urls.json` to the target wheelhouse, then run the same command with `fetch` under Slurm. The downloader checks the pinned length and SHA-256 before publishing each wheel.
+
 Use `python -m docs.research.experiments.muse_reproduction.fetch_model qwen2-vl "$qwen_weights"` to download the fixed Qwen checkpoint and `videollama3` for the second checkpoint. The downloader preserves incomplete byte ranges and checks each full file against its official LFS SHA-256 before publishing it.
 
 The labeled [Video-MME Short calibration split](https://huggingface.co/datasets/lmms-eval/Video-MME/tree/ead1408f75b618502df9a1d8e0950166bf0a2a0b) contains 900 questions on 300 videos. Its exact archive members occupy 3,093,759,065 bytes when extracted. Save the revision-matched `videomme/test-00000-of-00001.parquet` as the annotation file. This command indexes the original ZIPs and extracts only the requested members. Append `--index-only` to inspect the required disk space.
@@ -40,6 +42,14 @@ Both StreamingBench manifests give `00:12450` for a summarization question in `s
 Use a video directory with `sample_*_real.mp4` files for StreamingBench. Video-MME accepts the official annotation Parquet file and a directory of `<videoID>.mp4` files. LongVideoBench expects `lvb_val.json` and the matching `videos/` directory. The runner finishes the video and synchronizes its final scene before answering whole-video questions. StreamingBench uses the official query timestamp as the cutoff for both compressed memory and retained frames.
 
 The same preparer accepts `--benchmark streamingbench` with the pinned `questions_real.json`. It reads the members of the ten real-time ZIPs at media revision `48872fa707124474ce4c5172ddc58efb8bc88058` and applies the official `sample_N_real.mp4` filename convention. Use `--index-only` to verify coverage before downloading the videos to the data disk. The verified index covers 499 distinct videos totaling 131,688,097,832 extracted bytes. Large members are read in bounded blocks and checked before being published. [Official StreamingBench media](https://huggingface.co/datasets/mjuicem/StreamingBench/tree/48872fa707124474ce4c5172ddc58efb8bc88058) · [Official preprocessing](https://github.com/THUNLP-MT/StreamingBench/blob/89299232c4cc1cc3721951173c5f107b48cf6877/src/data/move_video.py).
+
+Accept the dataset terms with the Hugging Face account supplying the Guqq3 task credential. Set `HF_HOME` to its private directory and use the commands below. The `annotations` phase checks access to the pinned official validation annotation. Run `download` and `extract` under Slurm. Extraction streams the split TAR in order, materializes only annotated validation videos, and publishes their checksums. [Official dataset card](https://huggingface.co/datasets/longvideobench/LongVideoBench) · [Official preparation instructions](https://github.com/longvideobench/LongVideoBench#custom-use-load-the-longvideobench-dataset).
+
+```bash
+python -m docs.research.experiments.muse_reproduction.fetch_longvideobench annotations "$longvideo"
+python -m docs.research.experiments.muse_reproduction.fetch_longvideobench download "$longvideo"
+python -m docs.research.experiments.muse_reproduction.fetch_longvideobench extract "$longvideo"
+```
 
 ## Running the main evaluation
 

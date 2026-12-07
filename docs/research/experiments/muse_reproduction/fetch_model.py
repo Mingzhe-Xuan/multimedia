@@ -6,8 +6,6 @@ from hashlib import sha256
 from pathlib import Path
 from time import sleep
 
-from huggingface_hub import HfApi, hf_hub_url, snapshot_download
-from huggingface_hub.hf_api import RepoFile
 import requests
 
 
@@ -26,16 +24,16 @@ def file_hash(path):
     return digest.hexdigest()
 
 
-def download_weight(session, url, path, size, expected_hash, range_size=32 * MIB):
+def download_file(session, url, path, size, expected_hash, range_size=32 * MIB):
     if path.exists():
         if path.stat().st_size != size or file_hash(path) != expected_hash:
-            raise OSError(f'Existing weight differs from the pinned source: {path.name}')
+            raise OSError(f'Existing file differs from the pinned source: {path.name}')
         return
 
-    partial = path.with_suffix('.safetensors.part')
+    partial = path.with_name(path.name + '.part')
     offset = partial.stat().st_size if partial.exists() else 0
     if offset > size:
-        raise OSError(f'Temporary file is larger than the pinned weight: {partial.name}')
+        raise OSError(f'Temporary file is larger than the pinned source: {partial.name}')
     last_report = offset
     failures = 0
     with partial.open('ab') as output:
@@ -50,7 +48,7 @@ def download_weight(session, url, path, size, expected_hash, range_size=32 * MIB
                         raise requests.RequestException(f'Invalid HTTP range response ({response.status_code})')
                     for block in response.iter_content(chunk_size=2 * MIB):
                         if offset + len(block) > end + 1:
-                            raise OSError(f'Overlong weight response for {path.name}')
+                            raise OSError(f'Overlong range response for {path.name}')
                         output.write(block)
                         offset += len(block)
                     if offset != end + 1:
@@ -58,7 +56,7 @@ def download_weight(session, url, path, size, expected_hash, range_size=32 * MIB
             except requests.RequestException:
                 failures = failures + 1 if offset == start else 0
                 if failures >= 4:
-                    raise OSError(f'Weight transfer stalled for {path.name} at byte {offset}') from None
+                    raise OSError(f'Transfer stalled for {path.name} at byte {offset}') from None
                 sleep(min(8, 2 ** failures))
             else:
                 failures = 0
@@ -72,6 +70,9 @@ def download_weight(session, url, path, size, expected_hash, range_size=32 * MIB
 
 
 def main():
+    from huggingface_hub import HfApi, hf_hub_url, snapshot_download
+    from huggingface_hub.hf_api import RepoFile
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model', choices=MODELS)
     parser.add_argument('output', type=Path)
@@ -87,7 +88,7 @@ def main():
     def fetch(file):
         with requests.Session() as session:
             url = hf_hub_url(repo, file.path, revision=revision)
-            download_weight(session, url, args.output / file.path, file.size, file.lfs.sha256)
+            download_file(session, url, args.output / file.path, file.size, file.lfs.sha256)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         for _ in pool.map(fetch, weights):
