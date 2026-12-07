@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
 import shutil
+from time import sleep
 from zipfile import ZipFile
 from zlib import crc32
 
@@ -22,6 +23,25 @@ REVISION = 'ead1408f75b618502df9a1d8e0950166bf0a2a0b'
 ANNOTATION_SHA256 = '7fffab8ed38ecc2f9f0eca4c44d8a11636f0ee96116ede83580c8b9ae0faf986'
 ORIGIN = f'https://huggingface.co/datasets/lmms-eval/Video-MME/resolve/{REVISION}'
 ARCHIVES = [f'videos_chunked_{i:02}.zip' for i in range(1, 21)]
+ARCHIVE_RANGE_SIZE = 8 * 1024**2
+
+
+class BoundedRemoteZip(RemoteZip):
+    def _request(self, range_header):
+        if range_header.startswith('bytes=-'):
+            return self._read_range(range_header)
+        start, end = map(int, range_header.removeprefix('bytes=').split('-'))
+        return b''.join(self._read_range(f'bytes={position}-{min(end, position + ARCHIVE_RANGE_SIZE - 1)}')
+                        for position in range(start, end + 1, ARCHIVE_RANGE_SIZE))
+
+    def _read_range(self, range_header):
+        for attempt in range(3):
+            try:
+                return super()._request(range_header)
+            except OSError as error:
+                if attempt == 2 or 'incomplete or oversized range' not in str(error):
+                    raise
+                sleep(attempt + 1)
 
 
 def archive_entries(archive, selected):
@@ -41,7 +61,7 @@ def open_archive(name):
     retry = Retry(total=4, backoff_factor=0.5, status_forcelist=(429, 502, 503, 504), allowed_methods={'GET'})
     with requests.Session() as session:
         session.mount('https://', HTTPAdapter(max_retries=retry))
-        with RemoteZip(session, f'{ORIGIN}/{name}') as remote, ZipFile(remote) as archive:
+        with BoundedRemoteZip(session, f'{ORIGIN}/{name}') as remote, ZipFile(remote) as archive:
             yield remote, archive
 
 

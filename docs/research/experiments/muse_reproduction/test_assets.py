@@ -8,7 +8,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from .fetch_model import download_weight
-from .fetch_video_mme import archive_entries
+from .fetch_video_mme import archive_entries, BoundedRemoteZip, RemoteZip
 
 
 class WeightServer:
@@ -63,3 +63,16 @@ class AssetTests(unittest.TestCase):
                 self.assertEqual(list(archive_entries(archive, {'short.mp4'})), ['short.mp4'])
                 with self.assertRaisesRegex(ValueError, 'Duplicate Video-MME'):
                     archive_entries(archive, {'long.mp4'})
+
+    def test_archive_reads_bounded_ranges_and_retries_short_reads(self):
+        parent = 'docs.research.experiments.muse_reproduction.fetch_video_mme'
+        with (
+            patch(parent + '.ARCHIVE_RANGE_SIZE', 3),
+            patch(parent + '.sleep'),
+            patch.object(RemoteZip, '_request') as request,
+        ):
+            request.side_effect = [OSError('The archive returned an incomplete or oversized range'), b'123', b'456', b'7']
+            archive = BoundedRemoteZip.__new__(BoundedRemoteZip)
+            self.assertEqual(archive._request('bytes=10-16'), b'1234567')
+            ranges = [entry.args[0] for entry in request.call_args_list]
+            self.assertEqual(ranges, ['bytes=10-12', 'bytes=10-12', 'bytes=13-15', 'bytes=16-16'])
