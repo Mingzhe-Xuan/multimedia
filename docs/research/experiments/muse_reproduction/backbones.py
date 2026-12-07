@@ -42,7 +42,7 @@ class Backbone:
             tokens, = self.model.encode_images(pixels, batch.image_grid_thw.to(self.device))
         else:
             merge = self.processor.image_merge_size
-            batch = self.processor.image_processor(images=[rgb], merge_sizes=[merge],
+            batch = self.processor.image_processor(images=[rgb], merge_size=merge,
                                                    return_tensors='pt')
             pixels = batch.pixel_values.to(device=self.device, dtype=self.dtype)
             values = self.model.encode_images(pixels, batch.grid_sizes.to(self.device),
