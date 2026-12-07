@@ -12,6 +12,19 @@ Use [Qwen2-VL-7B-Instruct](https://huggingface.co/Qwen/Qwen2-VL-7B-Instruct) fir
 
 An author-maintained Muse implementation has yet to be located. The public description leaves practical choices to log and fix, including the maximum scene duration and segmentation threshold, cue prompt, per-cue TopK, DPP expansion count, and the layout and position indices of visual tokens in the model prompt. Log the calibration evidence selection and encoding resolution as well. The cited EventMemAgent segmentation uses correlation between the current grayscale histogram and the running event histogram. Its published configuration provides a starting point for reconstructing segmentation. [Muse, Section 2.1](https://arxiv.org/html/2612.01295v1#S2.SS1) · [EventMemAgent](https://arxiv.org/html/2602.15329v1#S3.SS2.SSS1).
 
+## Preparing the inputs
+
+The Linux x86_64 Python 3.10 environment uses [requirements-cu128.txt](requirements-cu128.txt) with the official PyTorch CUDA 12.8 wheel index. The file explicitly lists CUDA dependencies so it can also resolve a Linux wheelhouse on Windows. On Guqq3, install from the verified wheelhouse using `pip install --no-index --find-links "$wheelhouse" -r "$requirements"`. The official [PyTorch 2.7 release](https://pytorch.org/blog/pytorch-2-7/) describes Blackwell support.
+
+Use `python -m docs.research.experiments.muse_reproduction.fetch_model qwen2-vl "$qwen_weights"` to download the fixed Qwen checkpoint and `videollama3` for the second checkpoint. The downloader preserves incomplete byte ranges and checks each full file against its official LFS SHA-256 before publishing it.
+
+The labeled [Video-MME Short calibration split](https://huggingface.co/datasets/lmms-eval/Video-MME/tree/ead1408f75b618502df9a1d8e0950166bf0a2a0b) contains 900 questions on 300 videos. Its exact archive members occupy 3,093,759,065 bytes when extracted. Save the revision-matched `videomme/test-00000-of-00001.parquet` as the annotation file. This command indexes the original ZIPs and extracts only the requested members. Append `--index-only` to inspect the required disk space.
+
+```bash
+python -m docs.research.experiments.muse_reproduction.fetch_video_mme \
+  "$videomme_annotations" "$videomme_videos" --split short
+```
+
 ## Benchmark inputs
 
 | Benchmark | Evaluation |
