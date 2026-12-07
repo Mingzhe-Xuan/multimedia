@@ -7,13 +7,14 @@ from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
 import shutil
+from ssl import SSLWantReadError
 from time import sleep
 from zipfile import ZipFile
 from zlib import crc32
 
 import requests
 from requests.adapters import HTTPAdapter
-from urllib3.exceptions import ProtocolError, ReadTimeoutError
+from urllib3.exceptions import ProtocolError, ReadTimeoutError, SSLError
 from urllib3.util import Retry
 
 from ..hbf_pilot.fetch_sample import RemoteZip
@@ -94,6 +95,9 @@ class BoundedRemoteZip(RemoteZip):
                 return super()._request(range_header)
             except (ProtocolError, ReadTimeoutError, requests.ConnectionError, requests.Timeout):
                 if attempt == 2:
+                    raise
+            except SSLError as error:
+                if attempt == 2 or not any(isinstance(arg, SSLWantReadError) for arg in error.args):
                     raise
             except OSError as error:
                 if attempt == 2 or 'incomplete or oversized range' not in str(error):

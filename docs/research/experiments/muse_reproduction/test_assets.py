@@ -4,6 +4,7 @@ from io import BytesIO, StringIO
 import json
 from pathlib import Path
 from random import Random
+from ssl import SSLCertVerificationError, SSLWantReadError
 import tarfile
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -12,7 +13,7 @@ from unittest.mock import patch
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import requests
-from urllib3.exceptions import ReadTimeoutError
+from urllib3.exceptions import ReadTimeoutError, SSLError
 
 from .fetch_longvideobench import extract_validation, fetch_tar_range, selective_validation
 from .fetch_model import MIB, STREAM_BLOCK, download_file
@@ -354,5 +355,26 @@ class AssetTests(unittest.TestCase):
             request.reset_mock()
             request.side_effect = OSError('The archive returned a different byte range')
             with self.assertRaisesRegex(OSError, 'different byte range'):
+                archive._request('bytes=0-2')
+            request.assert_called_once_with('bytes=0-2')
+
+    def test_archive_only_retries_transient_raw_tls_read_errors(self):
+        parent = 'docs.research.experiments.muse_reproduction.fetch_video_mme'
+        with patch(parent + '.sleep'), patch.object(RemoteZip, '_request') as request:
+            archive = BoundedRemoteZip.__new__(BoundedRemoteZip)
+            interrupted = SSLError(SSLWantReadError('operation did not complete (read)'))
+            request.side_effect = [interrupted, b'123']
+            self.assertEqual(archive._request('bytes=0-2'), b'123')
+            self.assertEqual([call.args[0] for call in request.call_args_list], ['bytes=0-2'] * 2)
+
+            request.reset_mock()
+            request.side_effect = interrupted
+            with self.assertRaises(SSLError):
+                archive._request('bytes=0-2')
+            self.assertEqual([call.args[0] for call in request.call_args_list], ['bytes=0-2'] * 3)
+
+            request.reset_mock()
+            request.side_effect = SSLError(SSLCertVerificationError('invalid certificate'))
+            with self.assertRaises(SSLError):
                 archive._request('bytes=0-2')
             request.assert_called_once_with('bytes=0-2')
