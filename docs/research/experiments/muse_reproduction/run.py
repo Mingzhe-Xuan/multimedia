@@ -47,6 +47,51 @@ def read_json(path):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
+def load_completed_run(shards, *, mode, annotation=None):
+    rows = {}
+    shard_ids = set()
+    reference = None
+    for shard in shards:
+        manifest = read_json(shard / 'manifest.json')
+        if manifest['mode'] != mode or manifest['video_limit'] is not None:
+            raise ValueError(f'Expected unrestricted {mode} output in {shard}')
+        index = manifest.pop('shard')
+        questions = manifest.pop('question_ids')
+        if index in shard_ids or (reference is not None and manifest != reference):
+            raise ValueError(f'Unexpected shard configuration in {shard}')
+        reference = manifest
+        shard_ids.add(index)
+        pending = set(questions)
+        if len(pending) != len(questions):
+            raise ValueError(f'Duplicate manifest question IDs in {shard}')
+        for path in sorted(shard.glob('video-*.json')):
+            for row in read_json(path):
+                question_id = row['question_id']
+                if question_id in rows or question_id not in pending:
+                    raise ValueError(f'Unexpected or duplicate question {question_id} in {path}')
+                rows[question_id] = row
+                pending.remove(question_id)
+        if pending:
+            raise ValueError(f'{len(pending)} {mode} questions missing in {shard}')
+    if reference is None or shard_ids != set(range(reference['shard_count'])):
+        raise ValueError(f'{mode} shards are missing')
+
+    annotation = annotation or Path(reference['annotations'])
+    if sha256(annotation.read_bytes()).hexdigest() != reference['annotations_sha256']:
+        raise ValueError(f'Annotation checksum changed for {annotation}')
+    split = reference['split']
+    questions = load_questions(reference['benchmark'], annotation, Path(reference['video_dir']))
+    expected = {question.id: question for question in questions if split is None or question.split == split}
+    if not expected or rows.keys() != expected.keys():
+        raise ValueError(f'{mode} output does not cover the complete annotation split {split!r}')
+    for question_id, row in rows.items():
+        question = expected[question_id]
+        if ((row['split'], row['task'], row['expected']) != (question.split, question.task, question.answer)
+                or row['correct'] != (row['prediction'] == question.answer)):
+            raise ValueError(f'Record metadata disagrees with annotation for {question_id}')
+    return reference, rows
+
+
 def summarize(rows):
     groups = defaultdict(list)
     for row in rows:
@@ -70,25 +115,15 @@ def _router(args):
         raise ValueError('Evaluation requires the calibration outputs for this model')
     dataset, split = (('longvideobench', 'validation') if args.benchmark == 'video-mme'
                       else ('video-mme', 'short'))
-    rows = {}
-    for directory in args.calibration:
-        manifest = read_json(directory / 'manifest.json')
-        if (manifest['mode'] != 'calibrate' or manifest['model'] != args.model
-                or manifest['model_weights'] != str(args.weights.resolve())
-                or manifest['benchmark'] != dataset):
-            raise ValueError(f'Unexpected calibration protocol in {directory}')
-        ids = set(manifest['question_ids'])
-        for record_path in sorted(directory.glob('video-*.json')):
-            for row in read_json(record_path):
-                id = row['question_id']
-                if row['split'] != split or id in rows or id not in ids:
-                    raise ValueError(f'Wrong or duplicate calibration record {id} in {directory}')
-                rows[id] = row
-                ids.remove(id)
-        if ids:
-            raise ValueError(f'Calibration has {len(ids)} unwritten questions in {directory}')
-    return EntropyRouter([row['entropy'] for row in rows.values()],
-                         [row['initial_choice'] != row['prediction'] for row in rows.values()], seed=args.seed)
+    manifest, rows = load_completed_run(args.calibration, mode='calibrate')
+    if (manifest['model'] != args.model or manifest['model_weights'] != str(args.weights.resolve())
+            or manifest['model_max_pixels'] != args.max_pixels or manifest['benchmark'] != dataset
+            or {row['split'] for row in rows.values()} != {split}):
+        raise ValueError(f'Expected {dataset} {split} calibration with the evaluation backbone and pixel budget')
+    ordered = [rows[question_id] for question_id in sorted(rows)]
+    return EntropyRouter([row['entropy'] for row in ordered],
+                         [row['initial_choice'] != row['prediction'] for row in ordered],
+                         seed=manifest['settings']['seed'])
 
 
 def main():
@@ -130,7 +165,7 @@ def main():
                 'video_dir': str(args.videos.resolve()), 'model': args.model,
                 'model_weights': str(args.weights.resolve()), 'device': args.device,
                 'video_limit': args.limit_videos, 'model_max_pixels': args.max_pixels,
-                'calibration_paths': [str(path.resolve()) for path in args.calibration or ()],
+                'calibration_paths': sorted(str(path.resolve()) for path in args.calibration or ()),
                 'settings': asdict(settings), 'shard_count': args.shards, 'shard': args.shard_index,
                 'question_ids': [question.id for video in videos for question in grouped[video]]}
     args.output.mkdir(parents=True, exist_ok=True)

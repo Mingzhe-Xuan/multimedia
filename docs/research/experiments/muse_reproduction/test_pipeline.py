@@ -1,9 +1,11 @@
 from dataclasses import dataclass
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import av
 import numpy as np
@@ -11,7 +13,7 @@ import numpy as np
 from .aggregate import aggregate
 from .benchmarks import Question, load_questions, parse_choice
 from .frame_cache import DeviceFrameCache
-from .run import run_video, summarize, write_json
+from .run import _router, read_json, run_video, summarize, write_json
 from .scene_stream import FrameSample, OnlineScenes, sample_video
 from .system import Muse, SystemSettings
 
@@ -121,26 +123,101 @@ class PipelineTests(unittest.TestCase):
     def test_primary_aggregation_requires_every_shard_and_question(self):
         with TemporaryDirectory() as directory:
             result = Path(directory)
+            annotation = result / 'annotations.json'
+            write_json(annotation, [{'video_path': 'clip.mp4', 'questions': [
+                {'question_id': str(index), 'time_stamp': index, 'question': 'Q?',
+                 'options': ['One', 'Two'], 'answer': 'A', 'task_type': 'Count'} for index in range(2)
+            ]}])
             for index in range(2):
                 shard = result / f'shard-{index}'
                 shard.mkdir()
                 write_json(shard / 'manifest.json', {
                     'mode': 'eval', 'model': 'qwen2-vl', 'model_weights': 'model',
-                    'benchmark': 'streamingbench', 'split': None, 'annotations_sha256': 'test',
+                    'benchmark': 'streamingbench', 'split': None, 'annotations': str(annotation),
+                    'annotations_sha256': sha256(annotation.read_bytes()).hexdigest(),
                     'model_max_pixels': 4096, 'shard_count': 2, 'shard': index,
                     'video_limit': None, 'question_ids': [str(index)],
+                    'video_dir': str(result), 'device': 'cpu', 'calibration_paths': ['short'],
+                    'settings': {'seed': 0, 'cue_limit': 4},
                 })
             row = {'question_id': '0', 'split': 'real-time', 'task': 'Count', 'correct': True,
-                   'prediction': 'A', 'query_latency_seconds': 1, 'query_wall_seconds': .5}
+                   'prediction': 'A', 'expected': 'A', 'query_latency_seconds': 1, 'query_wall_seconds': .5}
             write_json(result / 'shard-0' / 'video-00001.json', [row])
-            with self.assertRaisesRegex(ValueError, '1 evaluation questions missing'):
+            with self.assertRaisesRegex(ValueError, '1 eval questions missing'):
                 aggregate([result])
             write_json(result / 'shard-1' / 'video-00001.json',
-                       [{**row, 'question_id': '1', 'correct': False, 'query_latency_seconds': 3}])
+                       [{**row, 'question_id': '1', 'prediction': 'B', 'correct': False, 'query_latency_seconds': 3}])
             overall = aggregate([result])['results']['overall']
             self.assertEqual(overall['questions'], 2)
             self.assertEqual(overall['accuracy_percent'], 50)
             self.assertEqual(overall['latency_seconds'], 2)
+
+            second = result / 'second-repetition'
+            second_manifests = {}
+            for source in sorted(result.glob('shard-*')):
+                shard = second / source.name
+                shard.mkdir(parents=True)
+                manifest = read_json(source / 'manifest.json')
+                manifest['settings']['seed'] = 1
+                path = shard / 'manifest.json'
+                second_manifests[path] = manifest
+                write_json(path, manifest)
+                write_json(shard / 'video-00001.json', read_json(source / 'video-00001.json'))
+            self.assertEqual(aggregate([result, second])['repetitions'], 2)
+            for changes in ({'calibration_paths': ['different']}, {'settings': {'seed': 1, 'cue_limit': 2}}):
+                with self.subTest(changes=changes):
+                    for path, manifest in second_manifests.items():
+                        write_json(path, {**manifest, **changes})
+                    with self.assertRaisesRegex(ValueError, 'different evaluation inputs'):
+                        aggregate([result, second])
+            local_annotation = annotation.rename(result / 'local-copy.json')
+            self.assertEqual(aggregate([result], annotation=local_annotation)['results']['overall'], overall)
+            write_json(local_annotation, [])
+            with self.assertRaisesRegex(ValueError, 'Annotation checksum changed'):
+                aggregate([result], annotation=local_annotation)
+
+    def test_calibration_requires_complete_split_and_uses_its_own_seed(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            annotation = root / 'annotations.json'
+            write_json(annotation, [
+                {'videoID': f'clip{index}', 'question_id': str(index), 'duration': duration,
+                 'question': 'Q?', 'options': ['One', 'Two'], 'answer': 'A', 'task_type': 'Count'}
+                for index, duration in enumerate(('short', 'short', 'medium'))
+            ])
+            weights = root / 'weights'
+            shards = [root / 'shard-0', root / 'shard-1']
+            manifest = {'mode': 'calibrate', 'benchmark': 'video-mme', 'split': 'short',
+                        'model': 'qwen2-vl', 'model_weights': str(weights.resolve()), 'model_max_pixels': 4096,
+                        'annotations': str(annotation), 'annotations_sha256': sha256(annotation.read_bytes()).hexdigest(),
+                        'video_dir': str(root), 'video_limit': None, 'shard_count': 2, 'settings': {'seed': 13}}
+            for index, shard in enumerate(shards):
+                shard.mkdir()
+                write_json(shard / 'manifest.json', {**manifest, 'shard': index, 'question_ids': [str(index)]})
+                initial = 'A' if index == 0 else 'B'
+                write_json(shard / 'video-00001.json', [{'question_id': str(index), 'entropy': index * .5,
+                           'initial_choice': initial, 'prediction': 'A', 'expected': 'A', 'correct': True,
+                           'split': 'short', 'task': 'Count'}])
+
+            args = SimpleNamespace(mode='eval', model='qwen2-vl', weights=weights, max_pixels=4096,
+                                   benchmark='streamingbench', calibration=shards[::-1], seed=1)
+            with patch(f'{__package__}.run.EntropyRouter') as router:
+                _router(args)
+                router.assert_called_once_with([0., .5], [False, True], seed=13)
+                router.reset_mock()
+                args.seed = 2
+                _router(args)
+                router.assert_called_once_with([0., .5], [False, True], seed=13)
+
+            args.calibration = shards[:1]
+            manifest_path = shards[0] / 'manifest.json'
+            write_json(manifest_path, {**manifest, 'shard': 0, 'shard_count': 1,
+                                      'question_ids': ['0'], 'video_limit': 1})
+            with self.assertRaisesRegex(ValueError, 'unrestricted calibrate output'):
+                _router(args)
+            write_json(manifest_path, {**manifest, 'shard': 0, 'shard_count': 1, 'question_ids': ['0']})
+            with self.assertRaisesRegex(ValueError, 'does not cover the complete annotation split'):
+                _router(args)
 
 
 if __name__ == '__main__':
