@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -61,8 +62,46 @@ class AssetTests(unittest.TestCase):
                 archive.writestr('other/long.mp4', b'duplicate')
             with ZipFile(path) as archive:
                 self.assertEqual(list(archive_entries(archive, {'short.mp4'})), ['short.mp4'])
-                with self.assertRaisesRegex(ValueError, 'Duplicate Video-MME'):
+                with self.assertRaisesRegex(ValueError, 'Duplicate video name'):
                     archive_entries(archive, {'long.mp4'})
+
+    def test_zip_reads_a_large_member_using_only_bounded_blocks(self):
+        payload = bytes(range(256)) * 1024
+        container = BytesIO()
+        with ZipFile(container, 'w') as output:
+            output.writestr('videos/sample_001_real.mp4', payload)
+        raw = container.getvalue()
+        requested_sizes = []
+
+        def request(remote, header):
+            remote.size = len(raw)
+            if header == 'bytes=-1':
+                return raw[-1:]
+            start, end = map(int, header.removeprefix('bytes=').split('-'))
+            requested_sizes.append(end - start + 1)
+            return raw[start:end + 1]
+
+        parent = 'docs.research.experiments.muse_reproduction.fetch_video_mme'
+        with patch(parent + '.ARCHIVE_RANGE_SIZE', 8192), patch.object(RemoteZip, '_request', request):
+            with BoundedRemoteZip(None, 'unused') as remote, ZipFile(remote) as archive:
+                member = archive.getinfo('videos/sample_001_real.mp4')
+                remote.prefetch_member(member, archive.start_dir)
+                with archive.open(member) as stream:
+                    actual = b''.join(iter(lambda: stream.read(8192), b''))
+                self.assertLessEqual(len(remote.cache), 8192)
+        self.assertEqual(actual, payload)
+        self.assertLessEqual(max(requested_sizes), 8192)
+
+    def test_streamingbench_archive_matches_published_video_names(self):
+        container = BytesIO()
+        with ZipFile(container, 'w') as output:
+            output.writestr('sample_1/video.mp4', b'video')
+            output.writestr('__MACOSX/sample_1/._video.mp4', b'ignored')
+            output.writestr('sample_2/video.mp4', b'unselected')
+        with ZipFile(container) as archive:
+            match = archive_entries(archive, {'sample_1_real.mp4'}, 'streamingbench-real')
+        self.assertEqual(list(match), ['sample_1_real.mp4'])
+        self.assertEqual(match['sample_1_real.mp4'].filename, 'sample_1/video.mp4')
 
     def test_archive_reads_bounded_ranges_and_retries_short_reads(self):
         parent = 'docs.research.experiments.muse_reproduction.fetch_video_mme'

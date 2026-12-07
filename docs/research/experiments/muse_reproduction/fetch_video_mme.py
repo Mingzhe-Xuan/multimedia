@@ -1,4 +1,4 @@
-"""Fetch the official Video-MME media for a selected duration split."""
+"""Fetch the official Video-MME or StreamingBench videos selected by the main benchmark."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -23,10 +23,33 @@ REVISION = 'ead1408f75b618502df9a1d8e0950166bf0a2a0b'
 ANNOTATION_SHA256 = '7fffab8ed38ecc2f9f0eca4c44d8a11636f0ee96116ede83580c8b9ae0faf986'
 ORIGIN = f'https://huggingface.co/datasets/lmms-eval/Video-MME/resolve/{REVISION}'
 ARCHIVES = [f'videos_chunked_{i:02}.zip' for i in range(1, 21)]
+STREAM_REVISION = '48872fa707124474ce4c5172ddc58efb8bc88058'
+STREAM_ANNOTATION_SHA256 = '64ca14052205a240ccc5391dd6d1784dac3c11ed86e0f0aa2eac3176ab56329a'
+STREAM_ORIGIN = f'https://huggingface.co/datasets/mjuicem/StreamingBench/resolve/{STREAM_REVISION}'
+STREAM_ARCHIVES = [f'Real-Time Visual Understanding_{start}-{start + 49}.zip' for start in range(1, 501, 50)]
 ARCHIVE_RANGE_SIZE = 8 * 1024**2
 
 
 class BoundedRemoteZip(RemoteZip):
+    member_start = member_end = 0
+
+    def prefetch_member(self, member, central_directory_start):
+        self.member_start = member.header_offset
+        self.member_end = min(member.header_offset + 30 + 2 * 65535 + member.compress_size,
+                              central_directory_start)
+        self.cache = b''
+
+    def read(self, count=-1):
+        if (0 < count <= ARCHIVE_RANGE_SIZE
+                and self.member_start <= self.position
+                and self.position + count <= self.member_end):
+            offset = self.position - self.cache_start
+            if offset < 0 or offset + count > len(self.cache):
+                end = min(self.position + ARCHIVE_RANGE_SIZE, self.member_end) - 1
+                self.cache = self._read_range(f'bytes={self.position}-{end}')
+                self.cache_start = self.position
+        return super().read(count)
+
     def _request(self, range_header):
         if range_header.startswith('bytes=-'):
             return self._read_range(range_header)
@@ -44,35 +67,44 @@ class BoundedRemoteZip(RemoteZip):
                 sleep(attempt + 1)
 
 
-def archive_entries(archive, selected):
+def video_name(member, layout):
+    path = PurePosixPath(member)
+    if layout == 'basename':
+        return path.name
+    if '__MACOSX' not in path.parts and path.suffix == '.mp4' and not path.name.startswith('.'):
+        return f'{path.parent.name}_real.mp4'
+    return ''
+
+
+def archive_entries(archive, selected, layout='basename'):
     entries = {}
     for entry in archive.infolist():
-        name = PurePosixPath(entry.filename).name
+        name = video_name(entry.filename, layout)
         if entry.is_dir() or name not in selected:
             continue
         if name in entries:
-            raise ValueError(f'Duplicate Video-MME file name {name} in the archive')
+            raise ValueError(f'Duplicate video name {name} in the archive')
         entries[name] = entry
     return entries
 
 
 @contextmanager
-def open_archive(name):
+def open_archive(origin, name):
     retry = Retry(total=4, backoff_factor=0.5, status_forcelist=(429, 502, 503, 504), allowed_methods={'GET'})
     with requests.Session() as session:
         session.mount('https://', HTTPAdapter(max_retries=retry))
-        with BoundedRemoteZip(session, f'{ORIGIN}/{name}') as remote, ZipFile(remote) as archive:
+        with BoundedRemoteZip(session, f'{origin}/{name}') as remote, ZipFile(remote) as archive:
             yield remote, archive
 
 
-def scan_archive(name, selected):
-    with open_archive(name) as (_, archive):
+def scan_archive(origin, name, selected, layout):
+    with open_archive(origin, name) as (_, archive):
         return [dict(video=video, archive=name, member=entry.filename, bytes=entry.file_size, crc32=entry.CRC)
-                for video, entry in archive_entries(archive, selected).items()]
+                for video, entry in archive_entries(archive, selected, layout).items()]
 
 
-def fetch_archive(name, entries, output):
-    with open_archive(name) as (remote, archive):
+def fetch_archive(origin, name, entries, output):
+    with open_archive(origin, name) as (remote, archive):
         for record in entries:
             target = output / record['video']
             if target.is_file() and target.stat().st_size == record['bytes']:
@@ -82,7 +114,7 @@ def fetch_archive(name, entries, output):
                     continue
             entry = archive.getinfo(record['member'])
             if (entry.file_size, entry.CRC) != (record['bytes'], record['crc32']):
-                raise ValueError(f"Video-MME archive index changed for {record['video']}")
+                raise ValueError(f"Archive index changed for {record['video']}")
             remote.prefetch_member(entry, archive.start_dir)
             temporary = target.with_suffix('.mp4.part')
             with archive.open(entry) as source, temporary.open('wb') as handle:
@@ -111,43 +143,54 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('annotations', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--split', choices=('short', 'medium', 'long'), required=True)
+    parser.add_argument('--benchmark', choices=('video-mme', 'streamingbench'), default='video-mme')
+    parser.add_argument('--split', choices=('short', 'medium', 'long'))
     parser.add_argument('--index-only', action='store_true')
     args = parser.parse_args()
-    if sha256(args.annotations.read_bytes()).hexdigest() != ANNOTATION_SHA256:
-        raise ValueError(f'Expected the original Video-MME parquet at revision {REVISION}')
-    videos = {q.video.name for q in load_questions('video-mme', args.annotations, args.output) if q.split == args.split}
+    if args.benchmark == 'streamingbench':
+        if args.split is not None:
+            parser.error('StreamingBench uses the real-time split')
+        revision, expected, origin, archives = STREAM_REVISION, STREAM_ANNOTATION_SHA256, STREAM_ORIGIN, STREAM_ARCHIVES
+        split, layout = 'real-time', 'streamingbench-real'
+    else:
+        if args.split is None:
+            parser.error('Video-MME requires --split')
+        revision, expected, origin, archives = REVISION, ANNOTATION_SHA256, ORIGIN, ARCHIVES
+        split, layout = args.split, 'basename'
+    if sha256(args.annotations.read_bytes()).hexdigest() != expected:
+        raise ValueError(f'Expected the pinned {args.benchmark} annotation SHA-256 {expected}')
+    videos = {q.video.name for q in load_questions(args.benchmark, args.annotations, args.output) if q.split == split}
     args.output.mkdir(parents=True, exist_ok=True)
-    index = args.output / f'{args.split}-assets.json'
+    index = args.output / f'{split}-assets.json'
     indexed = {}
     if index.is_file():
         previous = json.loads(index.read_text(encoding='utf-8'))
-        if previous['revision'] == REVISION and previous['split'] == args.split:
+        if (previous['revision'], previous['split'], previous.get('layout', 'basename')) == (revision, split, layout):
             indexed = previous['archives']
 
     def write_index():
         temporary = index.with_suffix('.json.part')
-        payload = dict(revision=REVISION, split=args.split, archives=indexed)
+        payload = dict(revision=revision, split=split, layout=layout, archives=indexed)
         temporary.write_text(json.dumps(payload, indent=2) + '\n', encoding='utf-8')
         temporary.replace(index)
 
-    missing = [name for name in ARCHIVES if name not in indexed]
+    missing = [name for name in archives if name not in indexed]
     with ThreadPoolExecutor(max_workers=2) as pool:
-        for name, entries in zip(missing, pool.map(lambda name: scan_archive(name, videos), missing)):
+        for name, entries in zip(missing, pool.map(lambda name: scan_archive(origin, name, videos, layout), missing)):
             indexed[name] = entries
             write_index()
-    records = [item for name in ARCHIVES for item in indexed[name]]
+    records = [item for name in archives for item in indexed[name]]
     located = {item['video'] for item in records}
     if len(located) != len(records) or located != videos:
-        raise ValueError(f'Video-MME archive match incomplete: expected {len(videos)}, matched {len(located)} unique')
+        raise ValueError(f'Archive match incomplete: expected {len(videos)}, matched {len(located)} unique')
     total = sum(item['bytes'] for item in records)
-    print(f'Video-MME {args.split}: {len(records)} videos, {total} extracted bytes', flush=True)
+    print(f'{args.benchmark} {split}: {len(records)} videos, {total} extracted bytes', flush=True)
     if args.index_only:
         return
-    for name in ARCHIVES:
+    for name in archives:
         entries = indexed[name]
         if entries:
-            fetch_archive(name, entries, args.output)
+            fetch_archive(origin, name, entries, args.output)
             write_index()
 
 

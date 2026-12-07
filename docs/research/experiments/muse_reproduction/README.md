@@ -39,6 +39,8 @@ Both StreamingBench manifests give `00:12450` for a summarization question in `s
 
 Use a video directory with `sample_*_real.mp4` files for StreamingBench. Video-MME accepts the official annotation Parquet file and a directory of `<videoID>.mp4` files. LongVideoBench expects `lvb_val.json` and the matching `videos/` directory. The runner finishes the video and synchronizes its final scene before answering whole-video questions. StreamingBench uses the official query timestamp as the cutoff for both compressed memory and retained frames.
 
+The same preparer accepts `--benchmark streamingbench` with the pinned `questions_real.json`. It reads the members of the ten real-time ZIPs at media revision `48872fa707124474ce4c5172ddc58efb8bc88058` and applies the official `sample_N_real.mp4` filename convention. Use `--index-only` to verify coverage before downloading the videos to the data disk. The verified index covers 499 distinct videos totaling 131,688,097,832 extracted bytes. Large members are read in bounded blocks and checked before being published. [Official StreamingBench media](https://huggingface.co/datasets/mjuicem/StreamingBench/tree/48872fa707124474ce4c5172ddc58efb8bc88058) · [Official preprocessing](https://github.com/THUNLP-MT/StreamingBench/blob/89299232c4cc1cc3721951173c5f107b48cf6877/src/data/move_video.py).
+
 ## Running the main evaluation
 
 Submit from the repository root on Guqq3. Provide the environment Python, an offline model snapshot path, the data paths, and a scratch directory with space for one video's sampled RGB frames. The built runner writes a manifest and one atomic record per completed video. Pass the same arguments to resume a partial shard. Each calibration group can be run once per model and reused across repetitions.
