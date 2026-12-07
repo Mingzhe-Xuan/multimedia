@@ -1,6 +1,6 @@
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, redirect_stdout
 from hashlib import sha256
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 from random import Random
@@ -11,10 +11,11 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZIP_DEFLATED, ZipFile
 
+import requests
 from urllib3.exceptions import ReadTimeoutError
 
 from .fetch_longvideobench import extract_validation
-from .fetch_model import download_file
+from .fetch_model import MIB, STREAM_BLOCK, download_file
 from .fetch_video_mme import archive_entries, BoundedRemoteZip, fetch_archive, RemoteZip
 from .fetch_wheelhouse import official_url, read_checksums, supported_url
 
@@ -59,6 +60,45 @@ class AssetTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, 'SHA-256 mismatch'):
                 download_file(WeightServer(payload), 'unused', output, len(payload), 'invalid')
             self.assertFalse(output.exists())
+
+    def test_weight_shrinks_window_and_reuses_blocks_from_an_interrupted_response(self):
+        payload = bytes(range(256)) * (2 * MIB // 256)
+
+        class SlowFirstRange(WeightServer):
+            def get(self, url, **kwargs):
+                response = super().get(url, **kwargs)
+                if len(self.requests) != 1:
+                    return response
+
+                def interrupted(*, chunk_size):
+                    self.first_chunk_size = chunk_size
+                    yield self.payload[:chunk_size]
+                    raise requests.ReadTimeout('private-signed-url-details')
+
+                with response as first:
+                    first.iter_content = interrupted
+                    return nullcontext(first)
+
+        with TemporaryDirectory() as tmp, patch('docs.research.experiments.muse_reproduction.fetch_model.sleep'):
+            output = Path(tmp) / 'model.safetensors'
+            session = SlowFirstRange(payload)
+            log = StringIO()
+            with redirect_stdout(log):
+                download_file(session, 'unused', output, len(payload), sha256(payload).hexdigest())
+            self.assertEqual(session.first_chunk_size, STREAM_BLOCK)
+            self.assertEqual(session.requests[:2], [(0, MIB - 1), (STREAM_BLOCK, STREAM_BLOCK + MIB // 2 - 1)])
+            self.assertEqual(output.read_bytes(), payload)
+            self.assertIn('ReadTimeout', log.getvalue())
+            self.assertNotIn('private-signed-url-details', log.getvalue())
+
+    def test_weight_reports_access_denial_without_retries(self):
+        denied = SimpleNamespace(status_code=403)
+        with TemporaryDirectory() as tmp, patch('docs.research.experiments.muse_reproduction.fetch_model.sleep') as wait:
+            output = Path(tmp) / 'model.safetensors'
+            session = SimpleNamespace(get=lambda *_args, **_kwargs: nullcontext(denied))
+            with self.assertRaisesRegex(OSError, r'^HTTP 403 accessing model\.safetensors$'):
+                download_file(session, 'unused', output, 1, 'invalid')
+            wait.assert_not_called()
 
     def test_longvideobench_extracts_only_validation_members_across_parts(self):
         container = BytesIO()

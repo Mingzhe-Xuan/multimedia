@@ -20,7 +20,7 @@ Use the CUDA environment as specified for Qwen2-VL. Create a second virtual envi
 
 For direct transfer from the official wheel hosts, run `python -m docs.research.experiments.muse_reproduction.fetch_wheelhouse index "$wheelhouse"` with the original wheels and their `SHA256SUMS`. Transfer `SHA256SUMS` and `official-wheel-urls.json` to the target wheelhouse, then run the same command with `fetch` under Slurm. The downloader checks the pinned length and SHA-256 before publishing each wheel.
 
-Use `python -m docs.research.experiments.muse_reproduction.fetch_model qwen2-vl "$qwen_weights"` to download the fixed Qwen checkpoint and `videollama3` for the second checkpoint. The downloader preserves incomplete byte ranges and checks each full file against its official LFS SHA-256 before publishing it.
+Use `python -m docs.research.experiments.muse_reproduction.fetch_model qwen2-vl "$qwen_weights"` to download the fixed Qwen checkpoint and `videollama3` for the second checkpoint. The downloader starts with a 1 MiB request window and adjusts it as transfers succeed or fail. It resumes from the last byte written, verifies the response range on each request, and checks the complete LFS SHA-256 before publication. Retry diagnostics omit URLs and credentials.
 
 The labeled [Video-MME Short calibration split](https://huggingface.co/datasets/lmms-eval/Video-MME/tree/ead1408f75b618502df9a1d8e0950166bf0a2a0b) contains 900 questions on 300 videos. Its exact archive members occupy 3,093,759,065 bytes when extracted. Save the revision-matched `videomme/test-00000-of-00001.parquet` as the annotation file. This command indexes the original ZIPs and extracts only the requested members. Append `--index-only` to inspect the required disk space.
 

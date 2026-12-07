@@ -14,6 +14,7 @@ MODELS = {
     'videollama3': ('DAMO-NLP-SG/VideoLLaMA3-7B', 'd5b763e368861e7f5096e7ff1b49f92fbccf8ae6'),
 }
 MIB = 1024 ** 2
+STREAM_BLOCK = 128 * 1024
 
 
 def file_hash(path):
@@ -36,30 +37,43 @@ def download_file(session, url, path, size, expected_hash, range_size=32 * MIB):
         raise OSError(f'Temporary file is larger than the pinned source: {partial.name}')
     last_report = offset
     failures = 0
+    window = min(MIB, range_size)
+    min_window = min(STREAM_BLOCK, range_size)
     with partial.open('ab') as output:
         while offset < size:
             start = offset
-            end = min(offset + range_size, size) - 1
+            end = min(offset + window, size) - 1
             headers = {'Range': f'bytes={start}-{end}', 'Accept-Encoding': 'identity'}
+            problem = None
             try:
                 with session.get(url, headers=headers, stream=True, timeout=(12, 40)) as response:
-                    if (response.status_code != 206
-                            or response.headers.get('Content-Range') != f'bytes {start}-{end}/{size}'):
-                        raise requests.RequestException(f'Invalid HTTP range response ({response.status_code})')
-                    for block in response.iter_content(chunk_size=2 * MIB):
+                    if response.status_code in (401, 403, 404):
+                        raise OSError(f'HTTP {response.status_code} accessing {path.name}')
+                    if response.status_code != 206:
+                        problem = f'HTTP {response.status_code}'
+                        raise requests.RequestException
+                    if response.headers.get('Content-Range') != f'bytes {start}-{end}/{size}':
+                        problem = 'unexpected Content-Range'
+                        raise requests.RequestException
+                    for block in response.iter_content(chunk_size=STREAM_BLOCK):
                         if offset + len(block) > end + 1:
                             raise OSError(f'Overlong range response for {path.name}')
                         output.write(block)
                         offset += len(block)
                     if offset != end + 1:
-                        raise requests.RequestException('Incomplete HTTP range response')
-            except requests.RequestException:
+                        problem = 'incomplete response body'
+                        raise requests.RequestException
+            except requests.RequestException as error:
                 failures = failures + 1 if offset == start else 0
-                if failures >= 4:
-                    raise OSError(f'Transfer stalled for {path.name} at byte {offset}') from None
+                reason = problem or type(error).__name__
+                if failures >= 4 and (window == min_window or isinstance(error, requests.ConnectTimeout)):
+                    raise OSError(f'Transfer stalled for {path.name} at byte {offset}: {reason}') from None
+                window = max(min_window, window // 2)
+                print(f'{path.name}: retry at byte {offset} after {reason}, window={window}', flush=True)
                 sleep(min(8, 2 ** failures))
             else:
                 failures = 0
+                window = min(range_size, 2 * window)
             if offset == size or offset - last_report >= 128 * MIB:
                 print(f'{path.name}: {offset // MIB}/{(size + MIB - 1) // MIB} MiB', flush=True)
                 last_report = offset
