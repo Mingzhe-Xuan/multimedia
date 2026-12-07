@@ -38,11 +38,20 @@ def parse(question):
     return [texts[n] for n in sorted(texts)], options, null[0] if null else None
 
 
-def parse_actions(question):
+def parse_actions(question, *, mixed_options=False):
     lists = [re.split(r"\s*(?:->|→)\s*", re.sub(r"^[A-E][.)]\s*", "", text).strip())
              for text in question["choices"]]
     if not lists or len(lists[0]) < 2:
         return None
+    if mixed_options:
+        if any(len(parts) < 2 or not all(parts) for parts in lists):
+            return None
+        actions = [" ".join(part.split()).casefold() for parts in lists for part in parts]
+        texts = list(dict.fromkeys(actions))
+        vocabulary = {text: i for i, text in enumerate(texts, 1)}
+        orders = {i: tuple(vocabulary[" ".join(p.split()).casefold()] for p in parts)
+                  for i, parts in enumerate(lists)}
+        return texts, orders, None
     vocabulary = {part.casefold(): i for i, part in enumerate(lists[0], 1)}
     if len(vocabulary) != len(lists[0]):
         return None
@@ -65,21 +74,29 @@ def alignment(similarity, order):
 
 
 def choose(similarity, orders, null, threshold):
-    if similarity.shape[1] < len(similarity):
+    if similarity.shape[1] < min((len(order) for order in orders.values()), default=len(similarity)):
         return None
     if null is not None and int((similarity.max(axis=1) < threshold).sum()) >= 2:
         return null
-    return max(orders, key=lambda i: alignment(similarity, orders[i])) if orders else None
+    return choose_order(similarity, orders)
 
 
 def choose_specific(similarity, orders, null, threshold):
-    if similarity.shape[1] < len(similarity):
+    if similarity.shape[1] < min((len(order) for order in orders.values()), default=len(similarity)):
         return None
     if null is not None and int((similarity.max(axis=1) < threshold).sum()) >= 2:
         return null
     # Remove a capture's shared affinity to all the competing descriptions.
     distinctive = similarity - similarity.mean(axis=0, keepdims=True)
-    return max(orders, key=lambda i: alignment(distinctive, orders[i])) if orders else None
+    return choose_order(distinctive, orders)
+
+
+def choose_order(similarity, orders):
+    if not orders:
+        return None
+    if len({len(order) for order in orders.values()}) == 1:
+        return max(orders, key=lambda i: alignment(similarity, orders[i]))
+    return max(orders, key=lambda i: alignment(similarity, orders[i]) / len(orders[i]))
 
 
 class Clip:

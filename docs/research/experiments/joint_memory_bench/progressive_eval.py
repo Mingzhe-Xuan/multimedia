@@ -93,7 +93,7 @@ def qa_similarity(asset, frames, network):
     for question in asset["questions"]:
         if question["task"] != task or question["answer_index"] is None:
             continue
-        parsed = parser(question)
+        parsed = parse_actions(question, mixed_options=True) if asset["dataset"] == "ovbench" else parser(question)
         if parsed is not None:
             descriptions, answers, none = parsed
             words = network.text(descriptions)
@@ -105,8 +105,10 @@ def qa_similarity(asset, frames, network):
 def score(asset, problems, receipt, times, setting, reader=choose):
     questions = []
     for question in asset["questions"]:
-        selected = latest_versions(receipt, times, setting.stride, question["query"])
-        unrequested = latest_versions(receipt, times, setting.stride, question["query"], include_needs=False)
+        window_start = question.get("window_start", 0)
+        selected = latest_versions(receipt, times, setting.stride, question["query"], window_start=window_start)
+        unrequested = latest_versions(receipt, times, setting.stride, question["query"], include_needs=False,
+                                      window_start=window_start)
         labels = question["evidence"]
         keep = [float(times[i]) for i, _ in selected]
         refined = [float(times[i]) for i, q in selected if q >= 1]

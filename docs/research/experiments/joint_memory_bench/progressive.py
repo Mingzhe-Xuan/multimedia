@@ -473,11 +473,11 @@ def replay(known, setting, policy, *, request_scores=None):
     return output
 
 
-def latest_versions(exchange, times, stride, query, include_needs=True):
+def latest_versions(exchange, times, stride, query, include_needs=True, *, window_start=0):
     kept = {}
     for item in exchange.arrivals:
         if item.arrives * stride > query:
             break
-        if times[item.capture] <= query and (include_needs or not item.requested):
+        if window_start <= times[item.capture] <= query and (include_needs or not item.requested):
             kept[item.capture] = max(kept.get(item.capture, -1), item.fidelity)
     return sorted(kept.items())

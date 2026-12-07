@@ -66,10 +66,13 @@ def diagnose_requests(asset, problems, record, exchange, setting):
         priorities = np.where(eligible, 0.75 + 0.24 * known.native_gap, 0.0)
         reference = replay(known, setting, MARGINAL, request_scores=priorities)
         query = question["query"]
-        selected = latest_versions(reference, times, setting.stride, query)
-        dropped = latest_versions(reference, times, setting.stride, query, include_needs=False)
-        actual = latest_versions(exchange, times, setting.stride, query)
-        actual_without = latest_versions(exchange, times, setting.stride, query, include_needs=False)
+        window_start = question.get("window_start", 0)
+        selected = latest_versions(reference, times, setting.stride, query, window_start=window_start)
+        dropped = latest_versions(reference, times, setting.stride, query, include_needs=False,
+                                  window_start=window_start)
+        actual = latest_versions(exchange, times, setting.stride, query, window_start=window_start)
+        actual_without = latest_versions(exchange, times, setting.stride, query, include_needs=False,
+                                         window_start=window_start)
         labels = question["evidence"]
         margin = setting.stride / 2
         rows.append({"id": identifier, "answer": question["answer_index"], "targets": len(labels),
@@ -80,6 +83,29 @@ def diagnose_requests(asset, problems, record, exchange, setting):
                      "oracle_requests": reference.sent_needs, "oracle_matched": reference.matched_needs,
                      "actual_answer": answer(problem, actual), "actual_deletion": answer(problem, actual_without),
                      "oracle_bytes": reference.uplink + reference.downlink})
+    return rows
+
+
+def readout_ceiling(asset, problems, times, stride):
+    rows = []
+    for question in asset["questions"]:
+        identifier = question["id"]
+        query = question["query"]
+        allowed = (times >= question.get("window_start", 0)) & (times <= query)
+        annotated = np.zeros(times.shape, dtype=bool)
+        for start, end in question["evidence"]:
+            margin = stride / 2 if start == end else 0
+            annotated |= (times >= start - margin) & (times <= end + margin)
+        masks = {"all-preview": (0, allowed), "all-medium": (1, allowed), "all-detail": (2, allowed),
+                 "annotated-detail": (2, allowed & annotated), "recent-detail": (2, allowed & (times >= query - 30))}
+        references = {name: [(i, level) for i in np.flatnonzero(mask)] for name, (level, mask) in masks.items()}
+        problem = problems[identifier]
+        rows.append({"id": identifier, "answer": question["answer_index"],
+                     "total_evidence": len(question["evidence"]),
+                     "sampled_evidence": span_matching(question["evidence"], times[allowed], stride / 2),
+                     "predictions": {name: answer(problem, selected) for name, selected in references.items()},
+                     "specific_predictions": {name: answer(problem, selected, choose_specific)
+                                              for name, selected in references.items()}})
     return rows
 
 
@@ -104,6 +130,7 @@ def main():
     parser.add_argument("--packet-period", type=float, default=4)
     parser.add_argument("--feedback-period", type=float, default=4)
     parser.add_argument("--raw-cache-seconds", type=int, default=30)
+    parser.add_argument("--readout-ceiling", action="store_true", help="Add frame-based readout references")
     args = parser.parse_args()
 
     def key(row):
@@ -152,6 +179,8 @@ def main():
                                      "feedback_period": setting.feedback_ticks * stride},
                         "per_frame_preview": score(asset, problems, dense, observation.times, per_frame),
                         "policies": controls, "diagnosis": comparisons})
+        if args.readout_ceiling:
+            results[-1]["readout_ceiling"] = readout_ceiling(asset, problems, observation.times, stride)
         partial = args.output.with_suffix(".part")
         partial.write_text(json.dumps(results, indent=2), encoding="utf-8")
         partial.replace(args.output)
