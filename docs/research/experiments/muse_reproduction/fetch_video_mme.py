@@ -33,6 +33,7 @@ ARCHIVE_RANGE_SIZE = 8 * 1024**2
 
 class BoundedRemoteZip(RemoteZip):
     member_start = member_end = 0
+    member_file = None
 
     def prefetch_member(self, member, central_directory_start):
         self.member_start = member.header_offset
@@ -41,6 +42,12 @@ class BoundedRemoteZip(RemoteZip):
         self.cache = b''
 
     def read(self, count=-1):
+        if (self.member_file is not None and count >= 0
+                and self.member_start <= self.position <= self.position + count <= self.member_end):
+            self.member_file.seek(self.position - self.member_start)
+            data = self.member_file.read(count)
+            self.position += len(data)
+            return data
         if (0 < count <= ARCHIVE_RANGE_SIZE
                 and self.member_start <= self.position
                 and self.position + count <= self.member_end):
@@ -50,6 +57,29 @@ class BoundedRemoteZip(RemoteZip):
                 self.cache = self._read_range(f'bytes={self.position}-{end}')
                 self.cache_start = self.position
         return super().read(count)
+
+    @contextmanager
+    def stage_member(self, member, central_directory_start, target):
+        self.prefetch_member(member, central_directory_start)
+        identity = (self.url, member.filename, self.member_start, self.member_end,
+                    member.compress_size, member.file_size, member.CRC)
+        key = sha256(json.dumps(identity).encode('utf-8')).hexdigest()[:16]
+        staged = target.with_suffix(f'.{key}.zip-range.part')
+        size = staged.stat().st_size if staged.exists() else 0
+        if size > self.member_end - self.member_start:
+            raise OSError(f'Oversized staged ZIP member: {staged.name}')
+        with staged.open('ab') as handle:
+            for start in range(self.member_start + size, self.member_end, ARCHIVE_RANGE_SIZE):
+                end = min(start + ARCHIVE_RANGE_SIZE, self.member_end) - 1
+                handle.write(self._read_range(f'bytes={start}-{end}'))
+
+        with staged.open('rb') as handle:
+            self.member_file = handle
+            try:
+                yield
+            finally:
+                self.member_file = None
+        staged.unlink()
 
     def _request(self, range_header):
         if range_header.startswith('bytes=-'):
@@ -119,17 +149,17 @@ def fetch_archive(origin, name, entries, output):
             entry = archive.getinfo(record['member'])
             if (entry.file_size, entry.CRC) != (record['bytes'], record['crc32']):
                 raise ValueError(f"Archive index changed for {record['video']}")
-            remote.prefetch_member(entry, archive.start_dir)
             temporary = target.with_suffix('.mp4.part')
-            with archive.open(entry) as source, temporary.open('wb') as handle:
-                shutil.copyfileobj(source, handle, length=1024**2)
-            if temporary.stat().st_size != record['bytes']:
-                raise OSError(f'Truncated ZIP member {entry.filename}')
-            digest, crc = file_checksums(temporary)
-            if crc != record['crc32']:
-                raise OSError(f'ZIP checksum mismatch for {entry.filename}')
-            record['sha256'] = digest
-            temporary.replace(target)
+            with remote.stage_member(entry, archive.start_dir, target):
+                with archive.open(entry) as source, temporary.open('wb') as handle:
+                    shutil.copyfileobj(source, handle, length=1024**2)
+                if temporary.stat().st_size != record['bytes']:
+                    raise OSError(f'Truncated ZIP member {entry.filename}')
+                digest, crc = file_checksums(temporary)
+                if crc != record['crc32']:
+                    raise OSError(f'ZIP checksum mismatch for {entry.filename}')
+                record['sha256'] = digest
+                temporary.replace(target)
         print(f'{name}: {len(entries)} videos available', flush=True)
 
 

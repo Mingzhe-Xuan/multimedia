@@ -1,20 +1,21 @@
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+from random import Random
 import tarfile
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from urllib3.exceptions import ReadTimeoutError
 
 from .fetch_longvideobench import extract_validation
 from .fetch_model import download_file
-from .fetch_video_mme import archive_entries, BoundedRemoteZip, RemoteZip
+from .fetch_video_mme import archive_entries, BoundedRemoteZip, fetch_archive, RemoteZip
 from .fetch_wheelhouse import official_url, read_checksums, supported_url
 
 
@@ -152,6 +153,59 @@ class AssetTests(unittest.TestCase):
                 self.assertLessEqual(len(remote.cache), 8192)
         self.assertEqual(actual, payload)
         self.assertLessEqual(max(requested_sizes), 8192)
+
+    def test_zip_member_resumes_after_losing_its_connection(self):
+        chunk_size = 8192
+        payload = Random(7).randbytes(5 * chunk_size)
+        container = BytesIO()
+        with ZipFile(container, 'w', compression=ZIP_DEFLATED) as zip_file:
+            zip_file.writestr('sample_1/video.mp4', payload)
+        raw = container.getvalue()
+        with ZipFile(container) as zip_file:
+            info = zip_file.infolist()[0]
+            member_end = zip_file.start_dir
+        entry = dict(video='sample_1_real.mp4', member=info.filename, bytes=len(payload), crc32=info.CRC)
+        requested = []
+        interrupted = True
+
+        def request(remote, header):
+            remote.size = len(raw)
+            if header == 'bytes=-1':
+                return raw[-1:]
+            start, end = map(int, header.removeprefix('bytes=').split('-'))
+            return raw[start:end + 1]
+
+        @contextmanager
+        def test_archive(origin, name):
+            with BoundedRemoteZip(None, f'{origin}/{name}') as remote, ZipFile(remote) as zip_file:
+                read_range = remote._read_range
+
+                def read_member(header):
+                    requested.append(header)
+                    if interrupted and len(requested) == 2:
+                        raise OSError('connection lost')
+                    return read_range(header)
+
+                with patch.object(remote, '_read_range', read_member):
+                    yield remote, zip_file
+
+        parent = 'docs.research.experiments.muse_reproduction.fetch_video_mme'
+        with (TemporaryDirectory() as directory, patch(parent + '.ARCHIVE_RANGE_SIZE', chunk_size),
+              patch.object(RemoteZip, '_request', request), patch(parent + '.open_archive', test_archive)):
+            output = Path(directory)
+            with self.assertRaisesRegex(OSError, 'connection lost'):
+                fetch_archive('unused', 'archive.zip', [entry], output)
+            self.assertFalse((output / entry['video']).exists())
+            staged, = output.glob('*.zip-range.part')
+            self.assertEqual(staged.stat().st_size, chunk_size)
+            interrupted = False
+            requested.clear()
+            fetch_archive('unused', 'archive.zip', [entry], output)
+            self.assertEqual(requested, [f'bytes={offset}-{min(offset + chunk_size, member_end) - 1}'
+                                         for offset in range(chunk_size, member_end, chunk_size)])
+            self.assertEqual((output / entry['video']).read_bytes(), payload)
+            self.assertEqual(entry['sha256'], sha256(payload).hexdigest())
+            self.assertFalse(staged.exists())
 
     def test_streamingbench_archive_matches_published_video_names(self):
         container = BytesIO()
