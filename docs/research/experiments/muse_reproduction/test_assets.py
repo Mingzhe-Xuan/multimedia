@@ -10,6 +10,8 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from urllib3.exceptions import ReadTimeoutError
+
 from .fetch_longvideobench import extract_validation
 from .fetch_model import download_file
 from .fetch_video_mme import archive_entries, BoundedRemoteZip, RemoteZip
@@ -174,3 +176,16 @@ class AssetTests(unittest.TestCase):
             self.assertEqual(archive._request('bytes=10-16'), b'1234567')
             ranges = [entry.args[0] for entry in request.call_args_list]
             self.assertEqual(ranges, ['bytes=10-12', 'bytes=10-12', 'bytes=13-15', 'bytes=16-16'])
+
+    def test_archive_retries_raw_response_timeout_without_accepting_wrong_range(self):
+        parent = 'docs.research.experiments.muse_reproduction.fetch_video_mme'
+        with patch(parent + '.sleep'), patch.object(RemoteZip, '_request') as request:
+            archive = BoundedRemoteZip.__new__(BoundedRemoteZip)
+            request.side_effect = [ReadTimeoutError(None, None, 'Read timed out'), b'123']
+            self.assertEqual(archive._request('bytes=0-2'), b'123')
+            self.assertEqual([call.args[0] for call in request.call_args_list], ['bytes=0-2'] * 2)
+            request.reset_mock()
+            request.side_effect = OSError('The archive returned a different byte range')
+            with self.assertRaisesRegex(OSError, 'different byte range'):
+                archive._request('bytes=0-2')
+            request.assert_called_once_with('bytes=0-2')

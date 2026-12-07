@@ -13,6 +13,7 @@ from zlib import crc32
 
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3.exceptions import ProtocolError, ReadTimeoutError
 from urllib3.util import Retry
 
 from ..hbf_pilot.fetch_sample import RemoteZip
@@ -61,10 +62,13 @@ class BoundedRemoteZip(RemoteZip):
         for attempt in range(3):
             try:
                 return super()._request(range_header)
+            except (ProtocolError, ReadTimeoutError, requests.ConnectionError, requests.Timeout):
+                if attempt == 2:
+                    raise
             except OSError as error:
                 if attempt == 2 or 'incomplete or oversized range' not in str(error):
                     raise
-                sleep(attempt + 1)
+            sleep(attempt + 1)
 
 
 def video_name(member, layout):
