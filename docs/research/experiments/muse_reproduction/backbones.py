@@ -26,6 +26,13 @@ class Backbone:
         if llama:
             load_kwargs['trust_remote_code'] = True
         self.processor = AutoProcessor.from_pretrained(weights, **load_kwargs)
+        if llama:
+            image_processor = self.processor.image_processor
+            patch_width = image_processor.patch_size * self.processor.video_merge_size
+            video_token_budget = max_pixels // (patch_width * patch_width)
+            if video_token_budget < image_processor.min_tokens:
+                raise ValueError('Pixel budget cannot fit the minimum VideoLLaMA3 video patch grid')
+            image_processor.max_tokens = min(image_processor.max_tokens, video_token_budget)
         self.model = model_type.from_pretrained(weights, torch_dtype=self.dtype, **load_kwargs)
         self.model = self.model.to(self.device).eval()
         self.tokenizer = self.processor.tokenizer
@@ -41,7 +48,7 @@ class Backbone:
             pixels = batch.pixel_values.to(device=self.device, dtype=self.dtype)
             tokens, = self.model.encode_images(pixels, batch.image_grid_thw.to(self.device))
         else:
-            merge = self.processor.image_merge_size
+            merge = self.processor.video_merge_size
             batch = self.processor.image_processor(images=[rgb], merge_size=merge,
                                                    return_tensors='pt')
             pixels = batch.pixel_values.to(device=self.device, dtype=self.dtype)
@@ -81,6 +88,8 @@ class Backbone:
         if self.family == 'qwen2-vl':
             output = self.model.generate_from_visual_tokens(ids, images, max_new_tokens=max_new_tokens)
         else:
+            if ids.shape[1] + max_new_tokens > self.model.config.max_position_embeddings:
+                raise ValueError('VideoLLaMA3 prompt and requested output exceed the checkpoint context')
             embeddings = self.embedding(ids)
             if images:
                 positions = ids == self.model.config.image_token_index

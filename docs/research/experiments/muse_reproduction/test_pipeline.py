@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import av
 import numpy as np
@@ -64,6 +64,42 @@ class FakeBackbone:
 
 
 class PipelineTests(unittest.TestCase):
+    def test_videollama3_sampled_frames_use_the_video_patch_budget(self):
+        import torch
+        from .backbones import Backbone
+
+        image_processor = Mock(patch_size=14, min_tokens=16, max_tokens=16384)
+        image_processor.return_value = SimpleNamespace(
+            pixel_values=torch.zeros(1, 3),
+            grid_sizes=torch.tensor([[1, 32, 32]]),
+            merge_sizes=torch.tensor([2]),
+        )
+        tokenizer = Mock()
+        tokenizer.return_value = SimpleNamespace(input_ids=torch.zeros((1, 32768), dtype=torch.long))
+        processor = SimpleNamespace(
+            image_processor=image_processor, image_merge_size=1, video_merge_size=2, tokenizer=tokenizer)
+        llama = Mock()
+        llama.to.return_value = llama
+        llama.eval.return_value = llama
+        llama.config.max_position_embeddings = 32768
+        llama.get_input_embeddings.return_value.weight = torch.zeros(1, 8)
+        llama.encode_images.return_value = torch.ones(256, 8)
+        with (
+            patch('transformers.AutoProcessor.from_pretrained', return_value=processor),
+            patch('transformers.AutoModelForCausalLM.from_pretrained', return_value=llama),
+        ):
+            backbone = Backbone('videollama3', Path('unused'), 'cpu')
+            self.assertEqual(image_processor.max_tokens, 256)
+            frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+            tokens = backbone.encode(frame)
+            image_processor.assert_called_once_with(images=[frame], merge_size=2, return_tensors='pt')
+            self.assertEqual(tokens.grid_thw, (1, 16, 16))
+            self.assertEqual(backbone.compress(tokens).values.shape, (9, 8))
+            with self.assertRaisesRegex(ValueError, 'checkpoint context'):
+                backbone.generate('Question', [tokens], max_new_tokens=1)
+            with self.assertRaisesRegex(ValueError, 'minimum VideoLLaMA3 video patch grid'):
+                Backbone('videollama3', Path('unused'), 'cpu', max_pixels=3136)
+
     def test_centroid_and_online_transition(self):
         segmenter = OnlineScenes(min_ticks=3, max_ticks=6)
         for tick, brightness in enumerate((0, 10, 30)):
