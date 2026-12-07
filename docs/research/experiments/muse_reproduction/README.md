@@ -45,10 +45,16 @@ Use a video directory with `sample_*_real.mp4` files for StreamingBench. Video-M
 
 The same preparer accepts `--benchmark streamingbench` with the pinned `questions_real.json`. It reads the members of the ten real-time ZIPs at media revision `48872fa707124474ce4c5172ddc58efb8bc88058` and applies the official `sample_N_real.mp4` filename convention. Use `--index-only` to verify coverage before downloading the videos to the data disk. The verified index covers 499 distinct videos totaling 131,688,097,832 extracted bytes. Compressed member ranges are staged on disk and resume across interrupted runs. Once the entire member is available, the preparer verifies its ZIP CRC and records the video SHA-256 before publication. [Official StreamingBench media](https://huggingface.co/datasets/mjuicem/StreamingBench/tree/48872fa707124474ce4c5172ddc58efb8bc88058) · [Official preprocessing](https://github.com/THUNLP-MT/StreamingBench/blob/89299232c4cc1cc3721951173c5f107b48cf6877/src/data/move_video.py).
 
-Accept the dataset terms with the Hugging Face account supplying the Guqq3 task credential. Set `HF_HOME` to its private directory and use the commands below. The `annotations` phase checks access to the pinned official validation annotation. Run `download` and `extract` under Slurm. Extraction streams the split TAR in order, materializes only annotated validation videos, and publishes their checksums. [Official dataset card](https://huggingface.co/datasets/longvideobench/LongVideoBench) · [Official preparation instructions](https://github.com/longvideobench/LongVideoBench#custom-use-load-the-longvideobench-dataset).
+Accept the dataset terms with the Hugging Face account supplying the Guqq3 task credential. Set `HF_HOME` to its private directory. The `annotations` phase checks access to the pinned official validation annotation. The `validation` phase runs under Slurm and follows headers across the official split TAR to fetch just the annotated validation media. It checks each authenticated HTTP byte range, resumes cached headers and staged videos, and records a SHA-256 for each finished video. [Official dataset card](https://huggingface.co/datasets/longvideobench/LongVideoBench) · [Official preparation instructions](https://github.com/longvideobench/LongVideoBench#custom-use-load-the-longvideobench-dataset).
 
 ```bash
 python -m docs.research.experiments.muse_reproduction.fetch_longvideobench annotations "$longvideo"
+python -m docs.research.experiments.muse_reproduction.fetch_longvideobench validation "$longvideo"
+```
+
+For whole-part LFS verification, run `download` followed by `extract` under Slurm. Extraction streams the verified TAR parts and writes the validation videos and their checksums.
+
+```bash
 python -m docs.research.experiments.muse_reproduction.fetch_longvideobench download "$longvideo"
 python -m docs.research.experiments.muse_reproduction.fetch_longvideobench extract "$longvideo"
 ```

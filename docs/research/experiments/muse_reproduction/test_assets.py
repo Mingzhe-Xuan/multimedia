@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import requests
 from urllib3.exceptions import ReadTimeoutError
 
-from .fetch_longvideobench import extract_validation
+from .fetch_longvideobench import extract_validation, fetch_tar_range, selective_validation
 from .fetch_model import MIB, STREAM_BLOCK, download_file
 from .fetch_video_mme import archive_entries, BoundedRemoteZip, fetch_archive, RemoteZip
 from .fetch_wheelhouse import official_url, read_checksums, supported_url
@@ -128,6 +128,79 @@ class AssetTests(unittest.TestCase):
             annotation.write_text(json.dumps([dict(row, video_path='missing.mp4')]), encoding='utf-8')
             with self.assertRaisesRegex(FileNotFoundError, '1 validation videos missing'):
                 extract_validation(root, parts)
+
+    def test_longvideobench_range_mode_skips_resumes_and_matches_full_extraction(self):
+        archive = BytesIO()
+        selected_name = 'nested/' + 'a' * 105 + '.mp4'
+        expected = bytes(range(251)) * 3000
+        with tarfile.open(fileobj=archive, mode='w', format=tarfile.PAX_FORMAT) as tar:
+            for name, content in (('excluded.mp4', bytes(MIB)), (selected_name, expected)):
+                member = tarfile.TarInfo('videos/' + name)
+                member.size = len(content)
+                tar.addfile(member, BytesIO(content))
+        raw = archive.getvalue()
+        with tarfile.open(fileobj=BytesIO(raw), mode='r:') as tar:
+            excluded, selected = tar.getmembers()
+        boundaries = (0, 333, selected.offset_data + 100123, len(raw))
+        parts = [raw[a:b] for a, b in zip(boundaries, boundaries[1:])]
+        sizes = [len(part) for part in parts]
+        layout = [(str(i), size, sha256(part).hexdigest()) for i, (size, part) in enumerate(zip(sizes, parts))]
+        row = {'video_path': selected_name, 'candidates': ['yes', 'no'], 'correct_choice': 0,
+               'question_category': 'test', 'question': 'Is this validation?'}
+        requests_made = []
+
+        def fetch(i, offset, count):
+            address = boundaries[i] + offset
+            requests_made.append((address, count))
+            return parts[i][offset:offset + count]
+
+        def interrupt(i, offset, count):
+            if boundaries[i] + offset == boundaries[2] and count > 4096:
+                raise OSError('simulated media interruption')
+            return fetch(i, offset, count)
+
+        with TemporaryDirectory() as tmp:
+            selective_root = Path(tmp)/'selective'
+            full_root = Path(tmp)/'full'
+            for root in (selective_root, full_root):
+                root.mkdir()
+                (root/'lvb_val.json').write_text(json.dumps([row]), encoding='utf-8')
+            with self.assertRaisesRegex(OSError, 'simulated media interruption'):
+                selective_validation(selective_root, sizes, interrupt, layout)
+            output = selective_root/'videos'/selected_name
+            self.assertFalse(output.exists())
+            self.assertIn((selected.offset_data, 100123), requests_made)
+            self.assertTrue(all(not excluded.offset_data + 4096 < start < selected.offset - 4096
+                                for start, _ in requests_made))
+            requests_made.clear()
+            selective_validation(selective_root, sizes, fetch, layout)
+            self.assertEqual(requests_made[0][0], boundaries[2])
+            self.assertTrue(all(not excluded.offset_data + 4096 < start < selected.offset - 4096
+                                for start, _ in requests_made))
+            self.assertEqual(output.read_bytes(), expected)
+            requests_made.clear()
+            selective_validation(selective_root, sizes, fetch, layout)
+            self.assertEqual(requests_made, [])
+            part_paths = [full_root/str(i) for i in range(len(parts))]
+            for part_path, data in zip(part_paths, parts):
+                part_path.write_bytes(data)
+            extract_validation(full_root, part_paths)
+            full = json.loads((full_root/'validation-media.json').read_text(encoding='utf-8'))
+            selected_media = json.loads((selective_root/'validation-media.json').read_text(encoding='utf-8'))
+            self.assertEqual(selected_media['videos'], full['videos'])
+            self.assertFalse((selective_root/'videos'/'excluded.mp4').exists())
+            output.write_bytes(b'X' + expected[1:])
+            with self.assertRaisesRegex(OSError, 'differs from its verification record'):
+                selective_validation(selective_root, sizes, fetch, layout)
+            (selective_root/'lvb_val.json').write_text(json.dumps([dict(row, video_path='missing.mp4')]),
+                                                       encoding='utf-8')
+            with self.assertRaisesRegex(FileNotFoundError, '1 validation videos missing'):
+                selective_validation(selective_root, sizes, fetch, layout)
+
+    def test_tar_range_rejects_wrong_part_offset(self):
+        server = WeightServer(b'0123456789', wrong_range=True)
+        with self.assertRaisesRegex(OSError, 'Unexpected Content-Range'):
+            fetch_tar_range(server, 'unused', 10, 2, 4)
 
     def test_wheel_sources_match_the_filename_host_and_expected_digest(self):
         digest = 'a' * 64
