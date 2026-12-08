@@ -14,6 +14,10 @@ from .scene_stream import OnlineScenes, SAMPLING_FPS
 
 
 FRAME_HEADER = Struct('<II')
+CUE_PROMPT_VERSION = 2
+ANSWER_ONLY_CUE = re.compile(
+    r'^(?:(?:the\s+)?(?:correct\s+)?(?:answer|option|choice)\s*(?:is\s*|:\s*)?)?'
+    r'[\[(]?[a-z][\])]?(?:(?:\s*[,/;|]\s*|\s+)[\[(]?[a-z][\])]?)*[.!]?$', re.I)
 
 
 @dataclass(frozen=True)
@@ -57,14 +61,14 @@ def parse_cues(output, fallback, limit):
         except json.JSONDecodeError:
             cues = []
     else:
-        cues = output.splitlines()
+        cues = []
     phrases = []
     for cue in cues:
         if isinstance(cue, str):
             phrase = re.sub(r'^\s*(?:[-*]|\d+[.)])\s*', '', cue).strip().strip('"')
-            if phrase and phrase not in phrases:
+            if phrase and not ANSWER_ONLY_CUE.fullmatch(phrase) and phrase not in phrases:
                 phrases.append(phrase)
-    return phrases[:limit] or [fallback]
+    return phrases[:limit] or ([fallback] if fallback is not None else [])
 
 
 class Muse:
@@ -120,6 +124,7 @@ class Muse:
         routed = force_retrieval or (self.router is not None and self.router.needs_evidence(entropy))
         base = parse_choice(initial.text, len(question.options))
         detail = {
+            'cue_prompt_version': CUE_PROMPT_VERSION,
             'initial_text': initial.text,
             'initial_choice': base,
             'entropy': entropy,
@@ -135,14 +140,20 @@ class Muse:
 
         query_vector = self.model.embed(question.text)
         cue_started = perf_counter()
+        # Keep evidence generation separate from the choice decoder's answer-format instruction.
         cue_prompt = (
-            'The visual memory is a compressed overview of the video. Identify the specific visual '
-            'details that are missing or unclear and would resolve the question below. Return a JSON '
-            f'array of up to {self.settings.cue_count} short, visually searchable phrases. '
-            'Use a phrase for each distinct piece of evidence and omit the answer.\n\n' + question.prompt
+            'Question and answer choices:\n' + question.question_with_options + '\n\n'
+            'The visual memory is a compressed overview of the video. Your task is to request the '
+            'visual evidence needed to resolve this question. Identify specific objects, actions, '
+            'attributes, on-screen text, or relations that are missing or unclear in the memory. '
+            f'Return a JSON array of up to {self.settings.cue_count} visually searchable phrases, '
+            'each at most eight words. Each phrase must describe visual evidence. '
+            'Do not select an answer option. Return only the JSON array.'
         )
         cue_output = self.model.generate(cue_prompt, memory_tokens, max_new_tokens=96)
-        cues = parse_cues(cue_output.text, question.text, self.settings.cue_count)
+        generated_cues = parse_cues(cue_output.text, None, self.settings.cue_count)
+        cue_fallback = not generated_cues
+        cues = generated_cues or [question.text]
         cue_vectors = [self.model.embed(cue) for cue in cues]
         scene_vectors = {scene.id: scene.feature for scene in received}
         candidates = candidate_scenes(scene_vectors, cue_vectors, self.settings.top_k)
@@ -175,6 +186,7 @@ class Muse:
                    + max(cue_at, queued_uplink + warmup_seconds if uploads else 0.0) + extra_seconds)
         return {**detail, 'prediction': parse_choice(final.text, len(question.options)),
                 'answer_text': final.text, 'cues': cues,
+                'cue_output_text': cue_output.text, 'cue_fallback': cue_fallback,
                 'candidate_scenes': sorted(retrieval.candidate_scenes),
                 'unavailable_scenes': sorted(retrieval.unavailable_scenes),
                 'warmup_ticks': list(retrieval.warmup_ticks), 'cue_ticks': list(retrieval.cue_ticks),

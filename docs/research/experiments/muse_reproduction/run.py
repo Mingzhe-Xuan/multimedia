@@ -12,7 +12,7 @@ from .benchmarks import BENCHMARKS, load_questions
 from .frame_cache import DeviceFrameCache
 from .query_selection import EntropyRouter
 from .scene_stream import SAMPLING_FPS, sample_video
-from .system import Muse, SystemSettings
+from .system import CUE_PROMPT_VERSION, Muse, SystemSettings
 
 
 def run_video(muse, video, questions, *, calibrating):
@@ -53,6 +53,8 @@ def load_completed_run(shards, *, mode, annotation=None):
     reference = None
     for shard in shards:
         manifest = read_json(shard / 'manifest.json')
+        if manifest.get('cue_prompt_version') != CUE_PROMPT_VERSION:
+            raise ValueError(f'Expected cue prompt protocol {CUE_PROMPT_VERSION} in {shard}')
         if manifest['mode'] != mode or manifest['video_limit'] is not None:
             raise ValueError(f'Expected unrestricted {mode} output in {shard}')
         index = manifest.pop('shard')
@@ -66,6 +68,8 @@ def load_completed_run(shards, *, mode, annotation=None):
             raise ValueError(f'Duplicate manifest question IDs in {shard}')
         for path in sorted(shard.glob('video-*.json')):
             for row in read_json(path):
+                if row.get('cue_prompt_version') != CUE_PROMPT_VERSION:
+                    raise ValueError(f'Record has a different cue prompt protocol in {path}')
                 question_id = row['question_id']
                 if question_id in rows or question_id not in pending:
                     raise ValueError(f'Unexpected or duplicate question {question_id} in {path}')
@@ -160,6 +164,7 @@ def main():
         raise FileNotFoundError(f'{len(missing)}/{len(videos)} video files missing. First missing: {missing[0]}')
     settings = SystemSettings(seed=args.seed)
     manifest = {'benchmark': args.benchmark, 'mode': args.mode, 'split': args.split,
+                'cue_prompt_version': CUE_PROMPT_VERSION,
                 'annotations': str(args.annotations.resolve()),
                 'annotations_sha256': sha256(args.annotations.read_bytes()).hexdigest(),
                 'video_dir': str(args.videos.resolve()), 'model': args.model,
@@ -185,6 +190,8 @@ def main():
         questions = grouped[video]
         if path.exists():
             records = read_json(path)
+            if any(row.get('cue_prompt_version') != CUE_PROMPT_VERSION for row in records):
+                raise ValueError(f'Resumed output has a different cue prompt protocol in {path}')
             if {record['question_id'] for record in records} != {question.id for question in questions}:
                 raise ValueError(f'Resumed output has the wrong question IDs in {path}')
         else:

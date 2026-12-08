@@ -15,7 +15,7 @@ def aggregate(repetitions, *, annotation=None):
     summaries, protocol = [], None
     for repetition in repetitions:
         manifest, rows = load_repetition(repetition, annotation=annotation)
-        identity = {key: manifest[key] for key in ('benchmark', 'model', 'split', 'annotations_sha256',
+        identity = {key: manifest[key] for key in ('benchmark', 'model', 'split', 'cue_prompt_version', 'annotations_sha256',
                                                    'model_weights', 'model_max_pixels', 'video_dir', 'device',
                                                    'calibration_paths')}
         identity['settings'] = {key: value for key, value in manifest['settings'].items() if key != 'seed'}

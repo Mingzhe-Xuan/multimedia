@@ -15,7 +15,7 @@ from .benchmarks import Question, load_questions, parse_choice
 from .frame_cache import DeviceFrameCache
 from .run import _router, read_json, run_video, summarize, write_json
 from .scene_stream import FrameSample, OnlineScenes, sample_video
-from .system import Muse, SystemSettings
+from .system import Muse, SystemSettings, parse_cues
 
 
 def make_video(path):
@@ -63,7 +63,60 @@ class FakeBackbone:
         return SimpleNamespace(text='B' if len(images) > 3 else 'A', first_logits=np.array([0., 1.]))
 
 
+class PromptSensitiveBackbone(FakeBackbone):
+    def __init__(self, *, answer_only=False):
+        super().__init__()
+        self.cue_prompts = []
+        self.answer_only = answer_only
+
+    def generate(self, text, images, *, max_new_tokens):
+        if max_new_tokens == 96:
+            self.cue_prompts.append(text)
+            self.generation_contexts.append(('cue', len(images)))
+            conflict = 'Answer with the single letter of the correct option.' in text
+            output = 'D' if self.answer_only or conflict else '["dark board"]'
+            return SimpleNamespace(text=output, first_logits=np.array([0., 1.]))
+        return super().generate(text, images, max_new_tokens=max_new_tokens)
+
+
 class PipelineTests(unittest.TestCase):
+    def test_evidence_prompt_does_not_ask_for_an_answer_letter(self):
+        with TemporaryDirectory() as directory, TemporaryFile() as backing:
+            video = Path(directory) / 'clip.mp4'
+            make_video(video)
+            question = Question('cue', video, None, 'test', 'test', 'Which board appears?',
+                                ('White', 'Dark'), 'B')
+            model = PromptSensitiveBackbone()
+            system = Muse(model, DeviceFrameCache(backing_file=backing), SystemSettings(max_scene_ticks=24))
+            row, = run_video(system, video, [question], calibrating=True)
+            self.assertEqual(row['cues'], ['dark board'])
+            self.assertNotIn('Answer with the single letter', model.cue_prompts[0])
+            self.assertIn(question.text, model.cue_prompts[0])
+            self.assertIn('B. Dark', model.cue_prompts[0])
+            self.assertEqual(row['cue_output_text'], '["dark board"]')
+            self.assertFalse(row['cue_fallback'])
+            self.assertEqual(row['cue_prompt_version'], 2)
+
+    def test_answer_labels_are_not_visual_evidence_cues(self):
+        for output in ('D', '["D"]', '["b", "c", "d"]', '["Answer: B"]', '["b/c/d"]'):
+            with self.subTest(output=output):
+                self.assertEqual(parse_cues(output, 'Which board appears?', 4), ['Which board appears?'])
+        self.assertEqual(parse_cues('["letter A on the sign", "dark board", "D"]', 'fallback', 4),
+                         ['letter A on the sign', 'dark board'])
+
+    def test_invalid_cue_records_explicit_query_fallback(self):
+        with TemporaryDirectory() as directory, TemporaryFile() as backing:
+            video = Path(directory) / 'clip.mp4'
+            make_video(video)
+            question = Question('cue', video, None, 'test', 'test', 'Which board appears?',
+                                ('White', 'Dark'), 'B')
+            system = Muse(PromptSensitiveBackbone(answer_only=True), DeviceFrameCache(backing_file=backing),
+                          SystemSettings(max_scene_ticks=24))
+            row, = run_video(system, video, [question], calibrating=True)
+            self.assertEqual(row['cues'], [question.text])
+            self.assertEqual(row['cue_output_text'], 'D')
+            self.assertTrue(row['cue_fallback'])
+
     def test_videollama3_sampled_frames_use_the_video_patch_budget(self):
         import torch
         from .backbones import Backbone
@@ -153,6 +206,9 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(question.answer, 'A')
                 self.assertEqual(question.query_seconds, 63.5 if benchmark == 'streamingbench' else None)
                 self.assertIn('\nA. One\nB. Two\n', question.prompt)
+                self.assertEqual(question.question_with_options, 'Q?\nA. One\nB. Two')
+                self.assertEqual(question.prompt, 'Q?\nA. One\nB. Two\n'
+                                 'Answer with the single letter of the correct option.')
         self.assertEqual(parse_choice('The correct answer is B.', 2), 'B')
         self.assertIsNone(parse_choice('C.', 2))
 
@@ -168,7 +224,7 @@ class PipelineTests(unittest.TestCase):
                 shard = result / f'shard-{index}'
                 shard.mkdir()
                 write_json(shard / 'manifest.json', {
-                    'mode': 'eval', 'model': 'qwen2-vl', 'model_weights': 'model',
+                    'mode': 'eval', 'model': 'qwen2-vl', 'model_weights': 'model', 'cue_prompt_version': 2,
                     'benchmark': 'streamingbench', 'split': None, 'annotations': str(annotation),
                     'annotations_sha256': sha256(annotation.read_bytes()).hexdigest(),
                     'model_max_pixels': 4096, 'shard_count': 2, 'shard': index,
@@ -176,7 +232,7 @@ class PipelineTests(unittest.TestCase):
                     'video_dir': str(result), 'device': 'cpu', 'calibration_paths': ['short'],
                     'settings': {'seed': 0, 'cue_limit': 4},
                 })
-            row = {'question_id': '0', 'split': 'real-time', 'task': 'Count', 'correct': True,
+            row = {'question_id': '0', 'split': 'real-time', 'task': 'Count', 'correct': True, 'cue_prompt_version': 2,
                    'prediction': 'A', 'expected': 'A', 'query_latency_seconds': 1, 'query_wall_seconds': .5}
             write_json(result / 'shard-0' / 'video-00001.json', [row])
             with self.assertRaisesRegex(ValueError, '1 eval questions missing'):
@@ -187,6 +243,18 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(overall['questions'], 2)
             self.assertEqual(overall['accuracy_percent'], 50)
             self.assertEqual(overall['latency_seconds'], 2)
+
+            first_manifest_path = result / 'shard-0' / 'manifest.json'
+            first_manifest = read_json(first_manifest_path)
+            write_json(first_manifest_path, {**first_manifest, 'cue_prompt_version': 1})
+            with self.assertRaisesRegex(ValueError, 'cue prompt protocol'):
+                aggregate([result])
+            write_json(first_manifest_path, first_manifest)
+            first_records_path = result / 'shard-0' / 'video-00001.json'
+            write_json(first_records_path, [{**row, 'cue_prompt_version': 1}])
+            with self.assertRaisesRegex(ValueError, 'cue prompt protocol'):
+                aggregate([result])
+            write_json(first_records_path, [row])
 
             second = result / 'second-repetition'
             second_manifests = {}
@@ -223,7 +291,7 @@ class PipelineTests(unittest.TestCase):
             ])
             weights = root / 'weights'
             shards = [root / 'shard-0', root / 'shard-1']
-            manifest = {'mode': 'calibrate', 'benchmark': 'video-mme', 'split': 'short',
+            manifest = {'mode': 'calibrate', 'benchmark': 'video-mme', 'split': 'short', 'cue_prompt_version': 2,
                         'model': 'qwen2-vl', 'model_weights': str(weights.resolve()), 'model_max_pixels': 4096,
                         'annotations': str(annotation), 'annotations_sha256': sha256(annotation.read_bytes()).hexdigest(),
                         'video_dir': str(root), 'video_limit': None, 'shard_count': 2, 'settings': {'seed': 13}}
@@ -231,7 +299,7 @@ class PipelineTests(unittest.TestCase):
                 shard.mkdir()
                 write_json(shard / 'manifest.json', {**manifest, 'shard': index, 'question_ids': [str(index)]})
                 initial = 'A' if index == 0 else 'B'
-                write_json(shard / 'video-00001.json', [{'question_id': str(index), 'entropy': index * .5,
+                write_json(shard / 'video-00001.json', [{'question_id': str(index), 'entropy': index * .5, 'cue_prompt_version': 2,
                            'initial_choice': initial, 'prediction': 'A', 'expected': 'A', 'correct': True,
                            'split': 'short', 'task': 'Count'}])
 

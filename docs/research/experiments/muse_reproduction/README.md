@@ -88,6 +88,8 @@ The selected checkpoint revisions are `eed13092ef92e448dd6875b2a00151bd3f7db0ac`
 
 The current reconstruction uses a 10-second maximum scene, a 0.2 histogram correlation threshold, up to four cues, five candidates per cue and four DPP items per scene. Both backbones use a default encoder pixel budget of 448 × 448. VideoLLaMA3 uses its published video spatial merge setting for sampled frames, and its runner checks that the prompt and requested generation fit the checkpoint context. The cue and choice prompts live in the runner modules. Calibration compares the first multiple-choice answer with the answer after forced retrieval. The runner uses greedy decoding for both passes.
 
+Evidence generation uses a dedicated task over the question and choices, returning JSON descriptions of missing visual details. The parser rejects bare answer labels. Retrieval records include the raw cue output and an explicit query-fallback flag. Manifests and question records carry cue prompt protocol version 2; resume, calibration and aggregation require this version. Results from the retired version belong to the invalid cohort and require fresh calibration and evaluation.
+
 The current latency output includes measured model and local execution time and an emulated link at 8 Mbps uplink and downlink. The warm-up and cue stage overlap in the emulator. The ample device store spools full RGB payloads to local scratch, and all model forward passes run on the selected server GPU. Differences in device compute and on-wire frame encoding affect comparisons with the published Jetson/A40 latency. The payload counters include raw RGB, a dimension header, compressed visual tokens, cues, and scene IDs where applicable. Synchronization limits the cloud to scenes scheduled to have arrived by the query timestamp.
 
 ## Paired capacity comparison
@@ -119,7 +121,7 @@ The proposed edge bank stores compact visual keys, semantic facts or unresolved 
 From the repository root, run the local checks with Python, NumPy, scikit-learn, PyAV, PyTorch, and Transformers 4.57.3.
 
 ```powershell
-python -B -m unittest docs.research.experiments.muse_reproduction.test_pipeline docs.research.experiments.muse_reproduction.test_retrieval docs.research.experiments.muse_reproduction.test_qwen_tokens -v
+python -B -m unittest docs.research.experiments.muse_reproduction.test_assets docs.research.experiments.muse_reproduction.test_pipeline docs.research.experiments.muse_reproduction.test_retrieval docs.research.experiments.muse_reproduction.test_qwen_tokens -v
 ```
 
-Local tests cover the end-to-end runner on a generated video with a deterministic backend and the Qwen token interface on a tiny randomly initialized model. Official-weight GPU runs and benchmark results are pending.
+Local tests cover asset validation, the end-to-end runner, evidence/answer prompt isolation, answer-label rejection, explicit fallback and protocol guards, and the Qwen token interface on a tiny randomly initialized model. Official-weight validation and full benchmark results for cue protocol version 2 are pending.

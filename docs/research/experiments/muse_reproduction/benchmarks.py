@@ -23,12 +23,16 @@ class Question:
     answer: str
 
     @property
-    def prompt(self):
+    def question_with_options(self):
         options = []
         for letter, option in zip(ascii_uppercase, self.options):
             prefix = LETTER_START.match(option)
             options.append(option if prefix and prefix[1] == letter else f'{letter}. {option}')
-        return '\n'.join([self.text, *options, 'Answer with the single letter of the correct option.'])
+        return '\n'.join([self.text, *options])
+
+    @property
+    def prompt(self):
+        return self.question_with_options + '\nAnswer with the single letter of the correct option.'
 
 
 def parse_choice(output, count):
