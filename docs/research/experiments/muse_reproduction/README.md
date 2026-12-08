@@ -1,12 +1,16 @@
-# Muse main benchmark reproduction
+# Muse benchmark reconstruction
 
-The main reproduction uses the paper's ample device cache, query-time retrieval, backbones, and benchmark splits. It targets the Muse rows in Tables 1 and 2 for StreamingBench, Video-MME, and LongVideoBench. The bounded-cache sections below record a later experimental protocol. [Muse main results](https://arxiv.org/html/2612.01295v1#S3.SS2).
+This independent reconstruction uses the paper's ample device cache, query-time retrieval and two backbones. The completed evaluation scope, confirmed by the user on December 8, 2026, is **Video-MME Short only: 300 videos and 900 original questions per backbone, seed 0**. Qwen2-VL-7B-Instruct scores **66.00% (594/900)** and VideoLLaMA3-7B scores **67.22% (605/900)**. Both formal runs passed server audits and independent local rescoring against the original annotations. See [Short results and artifacts](short-results.md). This reproduction round ends here at the user's request. The paper reports three repetitions; this run uses one. [Muse main results](https://arxiv.org/html/2612.01295v1#S3.SS2).
+
+The implementation also supports StreamingBench, the remaining Video-MME length groups and LongVideoBench. Their input preparation and later bounded-cache protocols are documented below; they are outside the completed formal evaluation. LongVideoBench validation was used to calibrate each model's Video-MME router. Calibration forces retrieval and must not be reported as a formal Muse score.
 
 ## Reference settings
 
 The published pipeline samples at 8 FPS. It segments the stream online and encodes the frame nearest to each scene's pixel centroid. The minimum scene duration is two seconds. Two-dimensional average pooling reduces the projected visual tokens to nine tokens per scene, which are synchronized to the cloud and concatenated in time order. The device keeps the sampled raw frames and the uncompressed representative tokens for retrieval. [Muse, Section 2 and Appendices B–C](https://arxiv.org/html/2612.01295v1#S2).
 
-The cloud router uses entropy over the first generated token's entire vocabulary and GMMs with two components for answer-consistent examples and one for answer-inconsistent examples. At a posterior of at least 0.15 the cloud asks for evidence. While the cloud generates posterior cues, the device can warm up by sending one random frame per query-ranked scene. The cloud uses cue–scene similarity to select candidates. The device seeds the DPP with the uploaded warm-up frames and selects further frames from available scenes. Both stages share the 16-frame cap. The DPP uses a variation-vector similarity of 0.99. The cloud integrates the delivered frames into its memory and decodes the answer greedily. [Muse, Sections 2.2–2.4 and 3.1](https://arxiv.org/html/2612.01295v1#S2.SS2).
+The cloud router uses entropy over the first generated token's entire vocabulary and GMMs with two components for answer-consistent examples and one for answer-inconsistent examples. At a posterior of at least 0.15 the cloud asks for evidence. While the cloud generates posterior cues, the device can warm up by sending one random frame per query-ranked scene. The cloud uses cue–scene similarity to select candidates. The device seeds the DPP with the uploaded warm-up frames and selects further frames from available scenes. Both stages share the 16-frame cap. The DPP uses a variation-vector similarity of 0.99. The cloud integrates the delivered frames into the response context and decodes the answer greedily. [Muse, Sections 2.2–2.4 and 3.1](https://arxiv.org/html/2612.01295v1#S2.SS2).
+
+In this reconstruction, retrieved full-frame tokens belong to the current query's decoding context and are released afterwards. The chronological compressed scene memory and device frame cache persist across questions within the same video. Muse describes the added frames as evidence for responding and its long-term memory as concatenated compressed scene tokens, but does not specify cross-query retention or eviction of retrieved full-frame tokens. Query-local evidence is therefore an explicit reconstruction choice, not a verified property of the authors' implementation. [Muse, Section 2.4](https://arxiv.org/html/2612.01295v1#S2.SS4) · [Appendix B](https://arxiv.org/html/2612.01295v1#A2).
 
 Use [Qwen2-VL-7B-Instruct](https://huggingface.co/Qwen/Qwen2-VL-7B-Instruct) first. Use Video-MME Short to calibrate the router for StreamingBench and LongVideoBench. For Video-MME evaluation, fit the separate router on LongVideoBench validation. Share the calibrated router across all capacities. For latency, record both the hardware and transfer conditions. Muse used a Jetson TX2 NX and A40 with an 8 Mbps uplink, and averaged over three repetitions. [Muse, Section 3.1](https://arxiv.org/html/2612.01295v1#S3.SS1).
 
@@ -65,25 +69,26 @@ Submit from the repository root on Guqq3. Provide the environment Python, an off
 
 ```bash
 job=docs/research/experiments/muse_reproduction/submit.slurm
-sbatch "$job" "$muse_env/bin/python" --mode calibrate --model qwen2-vl \
-  --weights "$qwen_weights" --benchmark video-mme --split short \
-  --annotations "$videomme_annotations" --videos "$videomme_videos" \
-  --scratch "$muse_scratch" --output "$results/qwen-calibration-videomme-short"
+MUSE_OUTPUT_DIR="$results/qwen-calibration-lvb" sbatch --array=0-3 "$job" "$muse_env/bin/python" \
+  --mode calibrate --model qwen2-vl --weights "$qwen_weights" \
+  --benchmark longvideobench --annotations "$longvideo/lvb_val.json" \
+  --videos "$longvideo/videos" --scratch "$muse_scratch" --seed 0
 
-MUSE_OUTPUT_DIR="$results/qwen-streamingbench-seed0" sbatch --array=0-3 "$job" "$muse_env/bin/python" \
-  --mode eval --model qwen2-vl --weights "$qwen_weights" --benchmark streamingbench \
-  --annotations "$streamingbench_annotations" --videos "$streamingbench_videos" \
-  --calibration "$results/qwen-calibration-videomme-short" --scratch "$muse_scratch" --seed 0
+# Submit only after all four calibration shards and their router checks pass.
+MUSE_OUTPUT_DIR="$results/qwen-video-mme-short-seed0" sbatch --array=0-3 "$job" "$muse_env/bin/python" \
+  --mode eval --model qwen2-vl --weights "$qwen_weights" --benchmark video-mme --split short \
+  --annotations "$videomme_annotations" --videos "$videomme_videos" \
+  --calibration "$results/qwen-calibration-lvb"/shard-{0,1,2,3} \
+  --scratch "$muse_scratch" --seed 0 --max-pixels 200704
 ```
 
-Set `--model videollama3` with the official VideoLLaMA3-7B snapshot for the second backbone. Use `--benchmark longvideobench` with the Video-MME Short router calibration and `--benchmark video-mme` with the LongVideoBench validation calibration. For sharded calibration, pass all individual `shard-*` directories to `--calibration`. The runner checks complete question coverage against the calibration annotation and fits the GMM with the calibration run's seed. Repeat the evaluation with distinct warm-up seeds in distinct directories while reusing the same calibration outputs. The aggregation command checks annotation coverage across all repetitions. When aggregating downloaded results, pass `--annotations` with a local copy of the original file. [VideoLLaMA3-7B checkpoint](https://huggingface.co/DAMO-NLP-SG/VideoLLaMA3-7B).
+Set `--model videollama3` with the official VideoLLaMA3-7B snapshot and its corresponding environment for the second backbone. Each backbone requires its own full LongVideoBench validation calibration, covering 753 videos and 1,337 original questions. For sharded calibration, pass all four individual `shard-*` directories to `--calibration`. The runner checks complete question coverage against the calibration annotation and fits the GMM with the calibration run's seed. The aggregation command checks annotation coverage; pass `--annotations` with a local copy of the original file when rescoring downloaded results. The current run has one repetition, seed 0. [VideoLLaMA3-7B checkpoint](https://huggingface.co/DAMO-NLP-SG/VideoLLaMA3-7B).
 
 The selected checkpoint revisions are `eed13092ef92e448dd6875b2a00151bd3f7db0ac` for Qwen2-VL-7B-Instruct and `d5b763e368861e7f5096e7ff1b49f92fbccf8ae6` for VideoLLaMA3-7B. Supply local snapshots of these revisions, including model configuration, tokenizer, and vision files. [Qwen snapshot](https://huggingface.co/Qwen/Qwen2-VL-7B-Instruct/tree/eed13092ef92e448dd6875b2a00151bd3f7db0ac) · [VideoLLaMA3 snapshot](https://huggingface.co/DAMO-NLP-SG/VideoLLaMA3-7B/tree/d5b763e368861e7f5096e7ff1b49f92fbccf8ae6).
 
 ```bash
 "$muse_env/bin/python" -B -m docs.research.experiments.muse_reproduction.aggregate \
-  "$results/qwen-streamingbench-seed0" "$results/qwen-streamingbench-seed1" \
-  "$results/qwen-streamingbench-seed2"
+  "$results/qwen-video-mme-short-seed0" --annotations "$videomme_annotations"
 ```
 
 The current reconstruction uses a 10-second maximum scene, a 0.2 histogram correlation threshold, up to four cues, five candidates per cue and four DPP items per scene. Both backbones use a default encoder pixel budget of 448 × 448. VideoLLaMA3 uses its published video spatial merge setting for sampled frames, and its runner checks that the prompt and requested generation fit the checkpoint context. The cue and choice prompts live in the runner modules. Calibration compares the first multiple-choice answer with the answer after forced retrieval. The runner uses greedy decoding for both passes.
