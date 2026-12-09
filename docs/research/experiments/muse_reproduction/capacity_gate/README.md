@@ -5,6 +5,11 @@ existing independent Muse reconstruction. It introduces no proactive policy or
 new memory method. The first cohort uses Qwen2-VL, all 300 Video-MME Short videos
 and 900 questions, seed 0, with predefined 128/512 MiB device limits.
 
+The completed [gate results](results.md) show FIFO accuracy of 56.11% / 61.22%
+against the 66.00% ample reference. Historical rescue reaches 65.78% / 66.89%
+and exceeds input-matched resident-frame filling. These are diagnostic results,
+not a deployable policy's gains.
+
 ## Interfaces
 
 - `cache.py`: sends each chronological capture and representative token attachment
