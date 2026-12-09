@@ -37,4 +37,3 @@ class PairedCache:
         for cache in self.bounded.values():
             cache.attach_visual_tokens(*args)
         return result
-
