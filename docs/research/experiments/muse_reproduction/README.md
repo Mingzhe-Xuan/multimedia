@@ -99,6 +99,11 @@ The current latency output includes measured model and local execution time and 
 
 ## Paired capacity comparison
 
+The [finite-cache availability gate](capacity_gate/README.md) implements a paired
+diagnostic with frozen formal cloud outputs, actual byte-bounded device caches,
+reference-evidence restoration and a matched resident-frame control. It first
+checks reference replay on 12 hash-selected videos before a full Short run.
+
 Use the same base synchronization, scene IDs, sampling timestamps, query schedule, backbone, and decoding for both conditions. The ample-cache replay retains the observed prefix. The FIFO replay evicts by capture order and charges the raw frames and original projected tokens to a single byte ceiling. Check storage on each insertion and validate residence again when dispatching a request. The cloud keeps compressed tokens already received. Use a fixed and accounted work buffer for online scene construction and an encoder scratch budget that fits in both device configurations. Query retrieval can only read the explicitly bounded frame cache. Report actual occupied bytes and their peaks alongside equivalent cache duration.
 
 Run a small paired preflight before a capacity sweep. Inspect the fraction of queries routed to retrieval and whether posterior cues identify the relevant scenes while the reference cache is ample. For the same requested scenes track which references are resident, selected by the DPP, delivered, and used to answer correctly. If a relevant source is available but the cue misses it, record a localization failure. If the correct scene is requested and has already expired, record a storage miss. For labeled or manually reviewed failures, restore the reference's missing evidence in a diagnostic reader pass to check whether access to it can recover the answer. Record decoder failures separately. Queries with only a known arrival time can be sliced by age of the reference's retrieved frames, with evidence-age claims restricted to independently verified intervals.
