@@ -5,10 +5,14 @@ existing independent Muse reconstruction. It introduces no proactive policy or
 new memory method. The first cohort uses Qwen2-VL, all 300 Video-MME Short videos
 and 900 questions, seed 0, with predefined 128/512 MiB device limits.
 
-The completed [gate results](results.md) show FIFO accuracy of 56.11% / 61.22%
+The completed [diagnostic results](results.md) show FIFO accuracy of 56.11% / 61.22%
 against the 66.00% ample reference. Historical rescue reaches 65.78% / 66.89%
-and exceeds input-matched resident-frame filling. These are diagnostic results,
-not a deployable policy's gains.
+and exceeds input-matched resident-frame filling. End-of-video questions over the
+whole video inherently disadvantage a recent-only FIFO. Same-capacity historical
+retention baselines have not been evaluated. This diagnoses FIFO evidence loss;
+it does not establish a general necessity of proactive communication under bounded
+storage or a deployable policy's gains. Matching reader inputs does not match the
+cost of retaining the oracle's historical evidence.
 
 ## Interfaces
 
