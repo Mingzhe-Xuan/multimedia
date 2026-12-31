@@ -12,4 +12,6 @@ Public sources:
 
 Scripts do not trust an archive path, unpack a link, or overwrite a completed asset. Compare source identity before using numbered videos in confirmatory experiments. Equal bytes are rejected during data intake and name-independent video grouping still needs manual or metadata validation.
 
+Use `bash packetization/slurm/submit.sh sources` on the complete video manifest. A CPU job checks byte identity, decodability, exact decoded prefix hashes, and near-duplicate frame signatures. It compares 24×16 thumbnails at the start and at intervals across each clip. Review pairs with at least two matching views on both sides. A match requires luma deviation ≥5 and RGB RMS ≤4, or the same texture condition with RMS ≤14 and centered correlation ≥0.94. No quality results or model inference enter this split check. Absence of flags cannot prove unrelated origins.
+
 For the exact public video and image-model archives, `--segments` accepts parallel SFTP inputs described by [segments.json](segments.json). Use `BASENAME.upload` for the first segment and `BASENAME.partN.upload` for each further segment, numbered from 1. The original partial transfer can be longer than its first segment. Only its specified prefix is read. Each segment and the whole reassembled file must match the source SHA-256 before publication. This option changes transport only.

@@ -8,7 +8,8 @@ test -d "$PACKET_ROOT/jobs"
 kind=benchmark
 flags=(--gres=gpu:1)
 case "${1:-}" in
-  bootstrap|test|analyze) kind=$1; shift; flags=(--time=00:25:00) ;;
+  bootstrap|test|analyze|sources) kind=$1; shift; flags=(--time=00:25:00) ;;
+  probe) kind=$1; shift; flags=(--time=00:10:00 --gres=gpu:1) ;;
   --*) ;;
   *) echo 'Pass --strategy NAME or bootstrap/test' >&2; exit 2 ;;
 esac
