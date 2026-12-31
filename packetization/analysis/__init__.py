@@ -11,6 +11,7 @@ from packetization.benchmark.report import panel, read_run, read_rows
 from packetization.datasets import digest
 from packetization.metrics import Panel
 from packetization.strategies import Spec, Strategy, baselines, validate
+from .exposure import diagnose
 
 
 @lru_cache(maxsize=8192)
@@ -127,6 +128,7 @@ def combine(folders):
                   samples=np.array(p.samples), channels=np.array(p.channels))
     scores = arrays["passed"].astype(float) * 100
     report = p.summary(scores)
+    report["exposure"] = diagnose(p, arrays, reference["design"])
     report.update(design=reference["design"], sources=reference["inputs"], methods=p.methods,
                   protocol=reference["protocol"], code_sha=reference["code_sha"],
                   environment_sha=reference["environment_sha"], model_sha=reference["model_sha"],
