@@ -1,6 +1,6 @@
 # 研究目标｜抗丢包神经视频分包策略
 
-**状态**　P0–P2 已通过，[真实模型验收记录](experiments/p2-verification.md)已归档。当前运行 P3 开发集公共基线。执行口径见[评测协议](benchmark.md)，阶段与结果见[进展和排名](leaderboard.md)。P3 通过后启动四路探索。
+**状态**　P0–P3 已通过，[真实模型验收](experiments/p2-verification.md)与[开发集基线复核](experiments/p3-grace.md)已归档。四路探索按[提案池](idea_pool.md)协调。执行口径见[评测协议](benchmark.md)，阶段与结果见[进展和排名](leaderboard.md)。
 
 **核心问题**　在编解码器、恢复算法、传输预算和网络条件相同的情况下，哪些特征应该放在同一个包里，才能让视频在丢包后保留更多可恢复的信息？
 

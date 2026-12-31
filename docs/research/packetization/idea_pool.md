@@ -1,6 +1,6 @@
 # 分包研究历史与去重
 
-P2 与 P3 通过后开放登记。当前没有已提出或否决的候选。首轮视角不占用 Idea ID。
+P2 与 P3 已通过，2027-01-01 开放登记。首轮视角不占用 Idea ID。先看[完整视频](experiments/p3-grace.md)、[图像](experiments/p3-kodak.md)、[包数与突发诊断](experiments/p3-diagnostics.md)及[信道初始化](experiments/p3-channel-audit.md)。提案和审核材料由主 Agent 统一登记，研究者只能在分配的策略目录内实现。
 
 主 Agent 为每个独立假设分配一个永久 ID，检索问题、干预变量、机制和相关工作后再登记。修订沿用 ID。完成、否决及终止各计一次结案，每八个结案复盘一次。
 
