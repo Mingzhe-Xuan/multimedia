@@ -2,7 +2,7 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` or `width` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` or `breadth` as the argument.
 
 ```bash
 export PACKET_ROOT=/data/xmz/packetization
@@ -26,6 +26,10 @@ For the combined capacity of the first 1, 2, 3, 5 and 10 packets, `current` is t
 Outputs have axes source, anchor, subset in the explicit order of `bits`. The fixed anchor group requires exactly three or at least two parts for every one of eight subsets. Only if both groups occur at least six times does a second pass repeat all observations with a new external mask and unchanged parts. The second-pass probability contrast is averaged within source before averaging over sources with that group. Both passes are diagnostics on clean references. A positive result only authorizes the next preregistered control. Each digest encodes a little-endian int64 vector, with masks packed first via NumPy's default bit order.
 
 The primary contrast compares slots 456 with 159. A second check averages over 123/456/789 versus 147/258/369, all three cyclic assignments and reflections. Each share visits every physical slot the same number of times in both arms. Both contrasts must preserve the registered direction before proceeding.
+
+`breadth` replays the six fixed controls at the second gate of 005. It requires the exact pinned archives of `width-653` and `support-652`, plus the primary packet events in `vid-main-636`. Source indices 5–24 are the only scored sources. Independent full-length orders use domains `idea005-core`, `idea005-perimeter` and a separate outside-table permutation `idea005-tail`. Directions are 456 and 765 in one-based slot order, with the tails and refresh fixed. The three component arrays of `mse` after the source axis are width, direction and repetition, followed by the frame axis. Each reference resets after five frames.
+
+The results count changed nonzero memberships separately from covered symbols. The archive contains per-slot counts and squared magnitudes inside and outside the selected set. For the observed sparse inputs, any 66-channel anchor with delivered refresh must exactly reproduce its original three-bit loss case. When all three core packets arrive or all are lost, the 44 and 66 channel anchor outputs must agree in MSE. A passing result requires 54 extra successes in 1,800 and at least ten non-decreasing sources at the same winning width. Ties favor 44.
 
 ## Interaction
 
