@@ -9,6 +9,7 @@ import numpy as np
 from packetization.configs import Design, VERSION
 from packetization.datasets import digest
 from packetization.metrics import Panel, psnr
+from packetization.network.diagnostics import describe
 from packetization.strategies import HEADER_BYTES
 from .plan import episodes, mask_id
 
@@ -96,6 +97,10 @@ def summarize(meta, rows):
     result["failures"] = failures
     result["observed_event_loss"] = {
         c: float(np.mean([1.-s.mean() for item in expected.values() for _, s in item[c]]))
+        for c in design.channels
+    }
+    result["event_profiles"] = {
+        c: describe(c, [item[c] for item in expected.values()], design.codec)
         for c in design.channels
     }
     result["n_rows"] = matrix.size

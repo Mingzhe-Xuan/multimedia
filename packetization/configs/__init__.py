@@ -3,13 +3,13 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from packetization.network import PRIMARY, PAIRED, CONTROLS
+from packetization.network import PRIMARY, PAIRED, CONTROLS, STEADY
 
 VERSION = "v1"
 GRACE_VERSION = "14f1721663acd5d16ca776ce61b4a5860167d24d"
 RESICOMP_VERSION = "4db1d6ef7f429a7e06c5e506f961b8fd015800fa"
 REPEATS = {"dev": 3, "val": 5, "test": 10}
-CHANNELS = PRIMARY + tuple(PAIRED) + CONTROLS
+CHANNELS = PRIMARY + tuple(PAIRED) + CONTROLS + tuple(STEADY)
 
 
 def root():

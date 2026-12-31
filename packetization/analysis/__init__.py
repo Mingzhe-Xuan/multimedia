@@ -133,7 +133,7 @@ def combine(folders):
                   upstream=reference["upstream"], gpu=reference["gpu"], evidence=evidence,
                   auxiliary=aux, failures=errors, repeats_verified=replicate,
                   outcome_hash=signatures, observed_event_loss=summary["observed_event_loss"],
-                  rows=int(scores.size))
+                  event_profiles=summary["event_profiles"], rows=int(scores.size))
     return p, arrays, report
 
 

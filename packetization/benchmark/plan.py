@@ -8,13 +8,13 @@ import numpy as np
 import torch
 
 from packetization.configs import VERSION
-from packetization.network import derive_seed, trace, trace_id
+from packetization.network import STEADY, derive_seed, trace, trace_id
 from packetization.strategies import HEADER_BYTES, Spec
 
 
 def traces(d, source_sha, channel):
     frames, events = (15, d.packets+1) if d.codec == "grace" else (1, d.packets)
-    base = (VERSION, "erasures", d.split, source_sha, channel, d.packets)
+    base = (VERSION, "erasures", d.split, source_sha, STEADY.get(channel, channel), d.packets)
     if d.codec == "resicomp":
         stream = trace(channel, derive_seed(*base), d.repeats, events)
         return [stream[i:i+1] for i in range(d.repeats)]

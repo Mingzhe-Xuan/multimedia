@@ -37,6 +37,7 @@ EP = {
 IID = {"iid10": .1, "iid20": .2, "iid30": .3}
 PAIRED = {"burst2": 2, "burst8": 8}
 PRIMARY = (*IID, *EP)
+STEADY = {f"steady_{name}": name for name in EP}
 CONTROLS = ("clean", "erase", "single", "consecutive")
 
 
@@ -52,6 +53,7 @@ def trace_id(keep):
 
 def rates(name):
     """Long-run loss probability and expected bad-run length."""
+    name = STEADY.get(name, name)
     if name in EP:
         law = EP[name]
         return float(law.equilibrium()[1]), 1 / (1 - law.transition()[1, 1])
@@ -68,9 +70,13 @@ def trace(name, seed, frames, events):
         raise ValueError("empty trace")
     rng = random.Random(int(seed))
     n = frames * events
-    if name in EP:
-        par = EP[name]
+    if name in EP or name in STEADY:
+        par = EP[STEADY.get(name, name)]
         state = rng.randint(1, 3)
+        if name in STEADY:
+            # Retain the native transition draws for paired initialization controls.
+            init = random.Random(derive_seed("equilibrium", seed))
+            state = init.choices([1, 2, 3], weights=par.equilibrium(), k=1)[0]
         out = np.empty(n, dtype=np.bool_)
         for j in range(n):
             x = rng.random()
