@@ -3,7 +3,7 @@
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | P0 | 执行协议 v1 | [预先固定的主指标、切分和预算](benchmark.md) |
-| P1 | 进行中 | [上游版本和复用说明](literature.md) |
+| P1 | 进行中 | [环境与实物清单](experiments/p1-environment.md)、[上游版本与复用依据](literature.md)、[评测入口](../../../packetization/README.md) |
 | P2 | 待验收 | 需两个平台真实样本、原路径对照及并发结果 |
 | P3 | 待运行 | 公共基线、对应条件及 Oracle |
 | P4–P8 | 未启动 | [提案索引](idea_pool.md) |

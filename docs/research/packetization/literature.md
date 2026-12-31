@@ -12,3 +12,17 @@
 | [PASG](https://arxiv.org/abs/2612.09786)、[WVTC](https://arxiv.org/abs/2608.08698)、[Semantic-Aware NVC](https://arxiv.org/abs/2609.16279) | 逐案核查动态分组、混合布局、分配与保护的作用，审核者仍需独立检索 |
 
 上游源代码和模型由研究环境单独下载。本仓库不再分发其内容。使用 GRACE 的研究出版物依其 [LICENSE](https://github.com/UChi-JCL/Grace/blob/14f1721663acd5d16ca776ce61b4a5860167d24d/LICENSE) 致谢。
+
+## 评审时需要区分的干预
+
+| 已有研究 | 核查重点 |
+|---|---|
+| [Reparo 图 3](https://arxiv.org/html/2305.14135v3) 与 [NeuralMDC 图 4](https://arxiv.org/html/2412.07922v1) | 四包奇偶网格和交织描述提供空间分散对照。描述、潜在特征单元、实际网络包属于不同层次，移植时只比较布局 |
+| [Burst-loss-resilient packetization of video](https://pubmed.ncbi.nlm.nih.gov/21435974/) | 在传统视频中已考虑发送顺序相近的宏块在空间中应远离。新方案须解释神经特征、实际恢复过程或新约束让哪一项结论发生改变 |
+| [PASG](https://arxiv.org/abs/2612.09786) | 冻结图像模型的显著性分组、依赖重放和差异保护。若主张按重要性分包，须单独对比同预算的重要性排序，并隔离保护资源和 ROI 评价口径 |
+| [WVTC](https://arxiv.org/abs/2608.08698) | 结构与预测 token 混排、时域新颖度及信道感知调度。要区分包内容、发送时机、编码调制和接收模型的贡献 |
+| [Semantic-Aware NVC](https://arxiv.org/abs/2609.16279) | 特征重要性与多可靠性流联动。在所有逻辑包同等可靠的条件下，不能直接沿用其分级保护收益 |
+| [Every Packet Counts](https://arxiv.org/abs/2608.11096) 与 [ResiGLC §III-E](https://arxiv.org/html/2608.19590v1) | 通道间重分配、步长交织与空间 QLDS 已有先例，另需分离熵上下文和恢复器训练 |
+| [Semantic Packet Aggregation](https://arxiv.org/abs/2506.19451) | 不同任务也已有依赖感知分组与前瞻搜索。审核以问题和机制的重叠为依据，区分文本相似度与视频参考传播的约束 |
+
+此表提供检索起点。每名提案人和独立审核者仍需检索原文，写清楚具体重合、可检验差异和针对性实验。
