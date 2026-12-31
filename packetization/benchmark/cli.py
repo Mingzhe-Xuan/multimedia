@@ -13,7 +13,7 @@ import time
 import numpy as np
 import torch
 
-from packetization.codecs import build
+from packetization.codecs import build, deterministic_inference
 from packetization.configs import (Design, GRACE_VERSION, REPEATS, RESICOMP_VERSION,
                                    VERSION, root)
 from packetization.datasets import digest, samples
@@ -128,10 +128,7 @@ def main(argv=None):
     folder = allocate(base / "runs", args.run_id, job)
     print("OUTPUT", folder, flush=True)
     start = time.monotonic()
-    torch.backends.cudnn.benchmark = False
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
+    deterministic_inference()
     torch.manual_seed(0)
     np.random.seed(0)
     random.seed(0)

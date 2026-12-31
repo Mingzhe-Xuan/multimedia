@@ -101,3 +101,14 @@ def test_grace_intra_refresh_and_isolation():
     assert ref == "prev" and patch == "patch" and torch.equal(data, torch.arange(1, 11))
     with pytest.raises(ValueError):
         codec.decode(frame, torch.ones(9, dtype=torch.bool), True, "prev")
+
+
+def test_native_instability_does_not_pass_as_codec_reproduction():
+    clip = VideoCodec.__new__(VideoCodec)
+    clip.model = clip.clean = clip.codes = None
+    for values, message in (([[torch.zeros(1)] * 4], "incomplete"),
+                            ([[torch.zeros(1)] * 5, [torch.tensor([.00048828125])] * 5], "repeated")):
+        sequence = iter(values)
+        clip.driver = SimpleNamespace(decode_with_loss=lambda *args: next(sequence))
+        with pytest.raises(RuntimeError, match=message):
+            clip.audit()

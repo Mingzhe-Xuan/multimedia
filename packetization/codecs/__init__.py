@@ -9,6 +9,16 @@ from packetization.configs import GRACE_VERSION, RESICOMP_VERSION
 from packetization.datasets import digest
 
 
+def deterministic_inference():
+    """Use identical numerical settings for upstream controls and benchmarks."""
+    import torch
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    torch.use_deterministic_algorithms(True)
+
+
 @dataclass
 class Frame:
     original: object

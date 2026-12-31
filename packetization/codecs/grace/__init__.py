@@ -124,22 +124,33 @@ class VideoCodec:
 
     def audit(self):
         errors = []
+        repeats = []
         for loss in (0., .2):
-            torch.manual_seed(731)
-            np.random.seed(731)
-            native = self.driver.decode_with_loss(self.model, 1, [loss] * 5, self.clean, self.codes)
+            def replay():
+                torch.manual_seed(731)
+                np.random.seed(731)
+                out = self.driver.decode_with_loss(self.model, 1, [loss] * 5, self.clean, self.codes)
+                if len(out) != 5:
+                    raise RuntimeError("native replay returned incomplete window")
+                return out
+            native = replay()
+            repeated = replay()
+            same = [float((a - b).abs().max().item()) for a, b in zip(native, repeated)]
+            if not all(v <= 1e-5 for v in same):
+                raise RuntimeError(f"native repeated decode differs: {loss}, {same}")
+            repeats.append(max(same))
             torch.manual_seed(731)
             np.random.seed(731)
             ref = self.initial
             err = 0.
-            for frame, expected in zip(self.frames, native):
+            for index, (frame, expected) in enumerate(zip(self.frames, native), 1):
                 data = frame.encoded.code
                 received = (torch.rand(data.numel()) > loss).to(data.device)
                 patch = np.random.random() >= loss
                 ref = self.decode(frame, received, patch, ref)
                 difference = float((ref - expected).abs().max().item())
                 if not difference <= 1e-5:
-                    raise RuntimeError(f"native element erasure mismatch: {loss}, {difference}")
+                    raise RuntimeError(f"native element erasure mismatch: {loss}, frame {index}, {difference}")
                 err = max(err, difference)
             errors.append(err)
         # Unconditional delivery also tests the clean sender reference chain.
@@ -151,6 +162,6 @@ class VideoCodec:
             absolute.append(float((ref - frame.clean).abs().max().item()))
         if not all(e <= 1e-5 for e in absolute):
             raise RuntimeError(f"full delivery mismatch {absolute}")
-        return dict(clean_max=max(absolute), native_element_max=errors,
+        return dict(clean_max=max(absolute), native_element_max=errors, native_repeat_max=repeats,
                     reference_count=len(absolute), parameter_tensors=self.parameter_count,
                     first_geometry=self.frames[0].geometry)

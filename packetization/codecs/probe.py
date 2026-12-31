@@ -7,7 +7,7 @@ import os
 import numpy as np
 import torch
 
-from packetization.codecs import model_files, upstream
+from packetization.codecs import deterministic_inference, model_files, upstream
 from packetization.codecs.grace import VideoCodec, driver_directory, load_driver
 from packetization.configs import root
 from packetization.datasets import verified_upload
@@ -41,6 +41,7 @@ def bpg_probe(base):
 
 
 def probe(base):
+    deterministic_inference()
     source = verified_upload(base / "inputs", "video-0.mp4",
                              "e942bbeb3f77e111d7c1f27ca8183bc7baae1dbf023db2eb8fd09dacc42addcc")
     metric = Quality()
