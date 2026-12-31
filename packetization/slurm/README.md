@@ -15,3 +15,5 @@ bash packetization/slurm/submit.sh --strategy public --mode diagnostic --channel
 Prerequisites include the dedicated Python 3.10 virtual environment with PyTorch/cu128 and the installed basic scientific dependencies, both pinned upstream clones, verified assets, the offline wheel bundles and Python headers under `cache/python-dev/usr/include`. The two existing wheelhouses are read-only sources. The first bootstrap writes `env.freeze` for this task. Each job uses an isolated Git archive of the submitted revision. The environment is checked before inference. Only local assets are read. No SSH proxy is needed inside compute jobs.
 
 Slurm stdout and stderr are combined in `jobs/KIND-JOBID.log`. Job metadata includes the revision, ID, time, host, elapsed runtime and exit code. Results go to `runs/RUNID-JOBID/`. The driver will not replace an existing directory. Keep `complete.json`, `meta.json`, `report.json` and `records.jsonl.gz` together. Only a complete, verified run may be used for comparisons.
+
+Use [CPU analysis](../analysis/README.md) to re-create the receiver maps independently, compare paired jobs and produce a compact result archive.

@@ -74,5 +74,6 @@ def evaluate_sample(design, strategies, codec, metric, path, source_sha, audit=N
                             cache[bits] = outcome
                     yield dict(sample=path.name, source_sha=source_sha, strategy=strategy.name,
                                frame=i+1, repeat=rep, channel=channel, trace=trace_sha, events=bits,
+                               geometry=frame.geometry,
                                mask=mask_id(layout.layout_sha, bits), **layout.report(design.packets),
                                **outcome)

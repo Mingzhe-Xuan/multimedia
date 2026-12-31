@@ -37,6 +37,10 @@ case "$1" in
     test)
         python -m pytest -q packetization/tests --tb=short
         ;;
+    analyze)
+        shift
+        python -u -m packetization.analysis "$@"
+        ;;
     benchmark)
         shift
         python -m pip freeze --all | LC_ALL=C sort | cmp - "$PACKET_ROOT/env.freeze"

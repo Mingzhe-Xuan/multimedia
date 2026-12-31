@@ -30,6 +30,11 @@ def mask_id(layout_sha, bits):
     return hashlib.sha256((layout_sha + "/" + bits).encode("ascii")).hexdigest()
 
 
+def public_seed(packets, frame):
+    # Public randomness cannot depend on a hash of frames that have not yet arrived.
+    return derive_seed(VERSION, "layout", packets, frame)
+
+
 @dataclass
 class Layout:
     ids: torch.Tensor
@@ -77,7 +82,7 @@ def layouts(d, strategy, codec, frames, source_sha, channel):
     history = ()
     result = []
     for idx, frame in enumerate(frames, 1):
-        seed = derive_seed(VERSION, "layout", source_sha, d.packets, idx)
+        seed = public_seed(d.packets, idx)
         spec = Spec(frame.geometry, d.packets, seed, idx, channel)
         current = plan(strategy, codec, frame, spec, history,
                        derive_seed(VERSION, "entropy", source_sha, idx))
