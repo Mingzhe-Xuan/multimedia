@@ -2,7 +2,7 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction` or `order` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling` or `drift` as the argument.
 
 ```bash
 export PACKET_ROOT=/data/xmz/packetization
@@ -20,3 +20,15 @@ The working directory is a Git snapshot. `reports/EXPERIMENT-JOB/controls.tar.gz
 ## Order
 
 [004](../../docs/research/packetization/proposals/idea_004.md) uses the first 8 sources and the same three window starts. The 56 entries are intact, the ten singles and the 45 lexicographic pairs. `erasures` uses true for a dropped packet. The last dimension of `controls` is U,V,a,b,c,d, zero-based, with -1 for infeasible swaps. All pairs count for the frequency test. Infeasible treatments earn zero change and remain in the denominator. The raw crossing is the difference of two sums of failure indicators. The coefficient for a given burst length turns that difference into the conditional probability contrast, with IID exactly zero. The additive proxy uses the observed normalized single losses before thresholding, so is an explanatory control, never a sender input. A positive decision only advances to the remaining mask enumeration gate.
+
+## Branch pairing
+
+[002](../../docs/research/packetization/proposals/idea_002.md) uses `coupling`, 25 sources, iid10 then iid30, three frozen streams each. The 12 fixed controls are 00, 01, 10, 11, global top-22 nonzero and energy with their mirrors, random channel concentration with its mirror, separate consecutive branch partitions and shuffled quotas. The precommitted capacity formula uses separate motion cuts. Mode and interpretation are fixed by the control. Subsets are recovered from a 14-byte little-endian combination rank with two spare bytes. These are fixed controls and do not predict a threshold or choose a coupling.
+
+`mse` and `passed` are method, source, channel, repetition, P-frame, with all 14 P3 controls appended. `packet` is source, frame, control, branch, slot, measure. Measures are scalar count, nonzero count, squared norm, and empirical zero-order symbol information in bits within that branch and slot. The last measure is a diagnostic of skew, not a bitstream length. `erased_totals` has axes control, source, channel, repetition, frame, branch, measure. `focused` gives (a,b) per source and frame. `events` stores received bits in transmission order. `coverage` is the two branches' top-set shares of nonzero count and squared norm.
+
+## Reference intervention
+
+[003](../../docs/research/packetization/proposals/idea_003.md) uses `drift`. The full 25-source design retains all ten rotations on the two energy layouts, two random placebos and element random. It uses the public baseline's nested capacity floors and no relative branch swap. Clean and element-random prefixes are fixed independently of each trial. The observations have axes source, target frame, original repetition, rotation, input reference, fixed layout, horizon. Horizon 0 is the current event and horizon 1 the all-delivered successor. Source groups use the same 616 profile audit as P3.
+
+The reported medium stratum uses identical pairs defined on the damaged arm. Report source-weighted effects as well as pooled values. A leave-one-source-out history probe trains only on other development sources using observed source activations. The two positions are binary encoded. The history placebo is the mean of 64 block permutations with separate donors for training and left-out data. Decisions use no received outcomes from the held-out fold. Repeating the comparison in the clean arm tests for information about content alone. This local choice experiment cannot be concatenated into an end-to-end score.
