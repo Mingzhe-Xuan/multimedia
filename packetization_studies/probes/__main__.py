@@ -35,7 +35,7 @@ def write(folder, meta, summary, arrays):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("experiment", choices=("interaction", "order", "coupling", "drift"))
+    parser.add_argument("experiment", choices=("interaction", "order", "coupling", "drift", "support"))
     experiment = parser.parse_args().experiment
     start = time.monotonic()
     job = os.environ["SLURM_JOB_ID"]

@@ -2,7 +2,7 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling` or `drift` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift` or `support` as the argument.
 
 ```bash
 export PACKET_ROOT=/data/xmz/packetization
@@ -12,6 +12,12 @@ sbatch --parsable --export=ALL -J pkt-interaction -o "$PACKET_ROOT/jobs/interact
 ```
 
 The working directory is a Git snapshot. `reports/EXPERIMENT-JOB/controls.tar.gz` contains `summary.json` and a checksummed `controls.npz` to open with `allow_pickle=False`. A run aborts on a decoder failure, zero clean error incompatible with normalization, missing input, or nonfinite value. Report any such failure and withhold mechanism approval. Never drop a cell. Recompute the decision with the corresponding module's `summarize` function on the arrays. Archive hashes are printed in the job log. Data fields are for offline diagnosis only.
+
+## Latent support
+
+`support` has no approval decision. Its outputs describe sparsity and squared magnitudes before loss on the 25 development videos. Each of 15 frames has per-channel counts and energy for the concatenated 128 motion and 96 residual channels. The presence of a nonzero symbol at any channel makes a spatial site active. The scorer verifies all clean errors against the archived primary matrix.
+
+For the combined capacity of the first 1, 2, 3, 5 and 10 packets, `current` is the share captured by as many complete top channels as fit, with ties resolved by index. `other_sources` uses a separate order per held-out source, learned from mean per-frame shares in the other 24 sources. `previous` uses the preceding frame's order, falling back to the other-source list on the first frame. Frames with no mass contribute zero to training and are counted separately from the reported coverage. `symbol_oracle` permits arbitrary individual symbols with a free map and is only an upper bound on captured mass. None of these descriptive lists is a candidate packet layout, a distortion estimate or a license to send an uncounted mapping.
 
 ## Interaction
 
