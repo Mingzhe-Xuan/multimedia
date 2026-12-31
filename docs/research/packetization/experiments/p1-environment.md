@@ -27,7 +27,7 @@ Guqq3 的独立任务目录为 `/data/xmz/packetization`，下文以 `$PACKET_RO
 
 1. 专用 Python 3.10.12 venv 位于 `$PACKET_ROOT/venv`。Slurm 576 安装 torch 2.7.1+cu128、torchvision 0.22.1+cu128、numpy 1.26.4、pillow 11.3.0 等，基础环境的 `pip check` 通过。
 2. 其他依赖用已逐包比对 PyPI 哈希的 Linux cp310 wheel，传输包共 88565760 字节，SHA-256 为 `d29833f85426c30cd204dcd7313c3c5267aad58777dac39d3be43cb3a1e1c969`。Python 开发头文件来自 Ubuntu 22.04 的 libpython3.10-dev，解入专用目录，供作业内编译 torchac。完整版本以成功运行 bootstrap 后的 `env.freeze` 为准。
-3. Slurm 577 已核验 Kodak 的 24 个成员，578 已核验 GRACE 两档模型与 60 个初始化文件。各档的清单位于 `assets/名称/manifest.json`。
+3. Slurm 577 已核验 Kodak 的 24 个成员，578 已核验 GRACE 两档模型与 60 个初始化文件。各档的清单位于 `assets/名称/manifest.json`。Slurm 579 编译 torchac，582 核验 45 个 wheel，584 完成离线安装、依赖自检与 137 项测试。[完整安装版本](../../../../packetization/slurm/requirements-linux.txt)将 pip 与 PySocks 的机器路径换成版本号。服务端原始 `env.freeze` 的 SHA-256 为 `8b088902a552638d4b99c77327f0ee1e41f4921659eed69e9db74c6e80a00052`。
 4. [提交入口](../../../../packetization/slurm/README.md)按顺序运行 bootstrap、来源核查及真实样本 smoke。单段视频 probe 只提供硬件与上游接口联调证据。两套模型均须用正式清单验收并完成独立重复测试。
 5. 完整作业目录为 `runs/标识-作业号`。[独立复算](../../../../packetization/analysis/README.md)核对同一版本的代码、环境、源文件、逐帧参考质量、轨迹、掩码和头部。原始输出、时间记录、服务器结果与校验摘要按作业号保留。
 

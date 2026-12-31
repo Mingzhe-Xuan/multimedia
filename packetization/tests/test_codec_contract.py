@@ -34,6 +34,20 @@ def test_driver_selection(tmp_path):
         load_driver(p)
 
 
+def test_bpg_probe_detects_invalid_streams():
+    from packetization.codecs.probe import check_bpg_driver
+    sizes = [(4, 8)]
+    good = SimpleNamespace(bpg_encode=lambda x: (b"123", *x.shape[1:], 3))
+    check_bpg_driver(good, sizes)
+    bad = SimpleNamespace(bpg_encode=lambda x: (b"123", *x.shape[1:], 2))
+    with pytest.raises(RuntimeError, match="invalid upstream"):
+        check_bpg_driver(bad, sizes)
+    streams = iter((b"123", b"456"))
+    different = SimpleNamespace(bpg_encode=lambda x: (next(streams), *x.shape[1:], 3))
+    with pytest.raises(RuntimeError, match="encodes differ"):
+        check_bpg_driver(different, sizes)
+
+
 def test_image_missing_inputs_never_visible():
     class Model:
         def forward_with_given_mask(self, received, mask):

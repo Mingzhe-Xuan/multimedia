@@ -1,13 +1,47 @@
-"""Infrastructure control on one byte-identical official development clip only."""
+"""Isolated CPU BPG check and one byte-identical official development clip."""
+import argparse
+import faulthandler
+import hashlib
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import torch
 
-from packetization.codecs.grace import VideoCodec
+from packetization.codecs import upstream
+from packetization.codecs.grace import VideoCodec, load_driver
 from packetization.configs import root
 from packetization.datasets import verified_upload
 from packetization.metrics.quality import Quality, mse, verify_pixels
+
+
+def check_bpg_driver(driver, sizes=((128, 128), (768, 1280))):
+    for height, width in sizes:
+        frame = torch.arange(3 * height * width).reshape(3, height, width).remainder(251).float() / 250
+        hashes = []
+        for _ in range(2):
+            stream, h, w, size = driver.bpg_encode(frame)
+            if (h, w) != (height, width) or not stream or len(stream) != size:
+                raise RuntimeError("invalid upstream BPG result")
+            hashes.append(hashlib.sha256(stream).hexdigest())
+        if hashes[0] != hashes[1]:
+            raise RuntimeError("repeated BPG encodes differ")
+        print("BPG", height, width, size, hashes[0], flush=True)
+
+
+def bpg_probe(base):
+    repo = upstream(base, "grace")
+    cwd = Path.cwd()
+    with TemporaryDirectory() as tmp:
+        (Path(tmp) / "libs").symlink_to(repo / "libs", target_is_directory=True)
+        try:
+            os.chdir(tmp)
+            driver = load_driver(repo / "grace-gpu.py")
+            print("BPG CPU", os.cpu_count(), sorted(os.sched_getaffinity(0)), flush=True)
+            check_bpg_driver(driver)
+        finally:
+            os.chdir(cwd)
 
 
 def probe(base):
@@ -17,8 +51,11 @@ def probe(base):
     for model in ("2048", "512"):
         np.random.seed(0)
         torch.manual_seed(0)
+        print("LOAD", model, flush=True)
         codec = VideoCodec(base, model)
+        print("ENCODE", model, flush=True)
         frames = codec.encode(source)
+        print("AUDIT", model, flush=True)
         evidence = codec.audit()
         frame = frames[0]
         clean = mse(frame.original, frame.clean).item()
@@ -31,5 +68,12 @@ def probe(base):
 if __name__ == "__main__":
     if not os.environ.get("SLURM_JOB_ID"):
         raise SystemExit("submit via Slurm")
-    with torch.no_grad():
-        probe(root())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--bpg-cpu", action="store_true")
+    args = parser.parse_args()
+    faulthandler.dump_traceback_later(60, exit=True)
+    try:
+        with torch.no_grad():
+            (bpg_probe if args.bpg_cpu else probe)(root())
+    finally:
+        faulthandler.cancel_dump_traceback_later()

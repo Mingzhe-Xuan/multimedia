@@ -44,6 +44,9 @@ case "$1" in
     sources)
         python -u -m packetization.datasets.video_identity
         ;;
+    bpg)
+        python -u -m packetization.codecs.probe --bpg-cpu
+        ;;
     probe)
         python -u -m packetization.codecs.probe
         ;;
