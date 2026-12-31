@@ -38,6 +38,24 @@ def test_spatial_order(name):
     assert np.array_equal(np.bincount(ids), [4]*4)
 
 
+@pytest.mark.parametrize("name", baselines.NAMES)
+@pytest.mark.parametrize("packets", [4, 6])
+def test_exhaustive_receipt_and_exact_positions(name, packets):
+    spec = Spec(((2, 1, 2), (2, 1, 1)), packets, 17, 1, "EP4")
+    strategy = Strategy(name)
+    ids, selector = strategy.packetize(spec, ())
+    capacity = [1, 2, 1, 2] if packets == 4 else [1] * 6
+    assert [int((ids == i).sum()) for i in range(packets)] == capacity
+    for bits in range(1 << packets):
+        surviving = [i for i in range(packets) if bits & (1 << i)]
+        events = np.array([i in surviving for i in range(packets)])
+        present = receive(strategy, spec, (ids, selector), events)
+        expected = [i for i, packet in enumerate(ids) if packet in surviving]
+        assert np.flatnonzero(present).tolist() == expected
+        restored, missing_header = strategy.restore_layout(spec, None, events)
+        assert restored is None and not missing_header.any()
+
+
 def test_grace_contiguous_controls():
     spec = Spec(((3, 2, 5), (5, 2, 7)), 4, 12, 1, "iid10")
     assert np.array_equal(baselines.layout("flat_block", spec), np.arange(100)//25)

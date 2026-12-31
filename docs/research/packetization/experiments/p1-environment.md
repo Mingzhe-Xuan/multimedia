@@ -21,7 +21,13 @@ Guqq3 的独立任务目录为 `/data/xmz/packetization`，下文以 `$PACKET_RO
 | [CLIC Professional Valid 2020](https://data.vision.ee.ethz.ch/cvl/clic/professional_valid_2020.zip) | 134834429 | `00be38092ade2ab5163b65f7f6523d46c7bca147007f559adbb02c0afc236b7d` |
 | [SqueezeNet 1.1](https://download.pytorch.org/models/squeezenet1_1-b8a52dc0.pth) | 4958839 | `b8a52dc049b60e4b6ab68ad0df457362afab8b6304b2febdc1650a5dab4d7e7b` |
 
+598 已逐段和整体校验 ResiComp 权重，604 校验 CLIC Professional Valid 2020 的 41 张图像。服务器端 LPIPS 的 SqueezeNet 1.1 主干摘要与表中相同，lpips 0.1.4 自带的 `weights/v0.1/squeeze.pth` 标定文件 SHA-256 为 `4a5350f23600cb79923ce65bb07cbf57dca461329894153e05a1346bd531cf76`。
+
 原始视频归档只取 `testvideos/video-0.mp4` 至 `testvideos/video-60.mp4`。61 个视频的文件内容均不同，合计 255071567 字节。文件摘要只能发现逐字节相同的副本。另用 CPU 作业检查前 16 帧像素哈希与全片低分辨率近重复，不取保留集表现。官方索引缺少可靠的逐文件内容类别时，报告使用源 ID 与内容统计，避免推断标签。
+
+610 校验[两段传输清单](../../../../packetization/datasets/segments.json)和完整视频档案，提取 61 项。611 与发布同秒启动，未能读取尚未生成的清单。612 发现 video-5 的容器计数与展示帧数不同。613 用同一文件的 MP4 编辑表和 FFmpeg `-xerror` 验证，按正常播放解码 139 帧，忽略编辑表解码 140 帧，后者等于容器记录的样本数。614 的 61 个源均正常解码至结束。保留原归档、正常播放和原切分，不补帧。
+
+616 在修复版 `0f4d0cc` 用 OpenCV 4.11.0 完成[来源检查](../../../../packetization/datasets/README.md)，仅 video-5 触发双计数核验。1830 对视频未发现首 16 帧完全相同或达到近重复阈值的组合。该筛查不能排除同一原片的不重叠剪辑。维持开发 25、验证 12、保留 24 段。仅为开发视频计算了空间和时间灰度差分组。报告 `jobs/sources-616.json` 经 SFTP 校验，SHA-256 为 `32a3a77b4b1b8d03dbaf81427d94d77abeed7f536d0aeb9529478fe032bd5826`。
 
 ## 环境与执行顺序
 
