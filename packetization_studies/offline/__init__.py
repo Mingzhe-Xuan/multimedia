@@ -1,0 +1,57 @@
+"""CPU-only, paired audits on pinned development controls."""
+import hashlib
+import io
+import json
+import tarfile
+
+import numpy as np
+
+from packetization_studies.audit import CORE, DEV, digest, require
+
+PINS = {
+    "coupling-650": "46b42ea56f3a8048ee27fc098a8fd31f487542d24e2e320ad8826d047531dc21",
+    "support-652": "f63ed0ad82e54a3fecdd53791ee525fbd6e9c828bb47cd2bb8a32d1ee892fbbb",
+}
+
+
+def load_controls(root, name):
+    require(name in PINS, "only pinned development jobs may be read")
+    path = root / "reports" / name / "controls.tar.gz"
+    require(digest(path) == PINS[name], "control archive changed")
+    with tarfile.open(path, "r:gz") as file:
+        require(sorted(file.getnames()) == ["controls.npz", "summary.json"], "bad archive")
+        meta = json.load(file.extractfile("summary.json"))["metadata"]
+        raw = file.extractfile("controls.npz").read()
+    require(meta["design"]["split"] == "dev" and meta["code_sha"] == CORE and
+            meta["job"] == name.split("-")[1] and meta["experiment"] == name.split("-")[0]
+            and meta["sha256"] == hashlib.sha256(raw).hexdigest(), "bad provenance")
+    with np.load(io.BytesIO(raw), allow_pickle=False) as archive:
+        arrays = dict(archive)
+    require({k: list(v.shape) for k, v in arrays.items()} == meta["shape"] and
+            [v["sample"] for v in meta["inputs"]] == DEV and
+            list(arrays["samples"]) == DEV, "inconsistent axes")
+    return meta, arrays
+
+
+def aligned(left, right):
+    for key in ("design", "model_sha", "code_sha", "environment_sha", "protocol", "inputs", "upstream"):
+        require(left[key] == right[key], "mismatched "+key)
+    require(left["design"]["split"] == "dev", "not development sources")
+
+
+def paired(root):
+    cmeta, controls = load_controls(root, "coupling-650")
+    smeta, support = load_controls(root, "support-652")
+    aligned(cmeta, smeta)
+    for key in ("profiles", "samples", "bpp", "clean"):
+        require(np.array_equal(controls[key], support[key]), "unpaired "+key)
+    require(not controls["failed"].any() and np.isfinite(controls["mse"]).all() and
+            np.array_equal(controls["passed"],
+                           controls["mse"] <= 2*support["clean"][None, :, None, None, :]),
+            "incorrect decision flags")
+    for i, key in enumerate(("nonzero", "energy"), start=1):
+        v = support[key]
+        totals = np.stack([v[..., :128].sum(-1), v[..., 128:].sum(-1)], axis=-1)
+        require(np.all(controls["packet"][..., i].sum(-1) == totals[:, :, None]),
+                "inconsistent branch activity")
+    return controls, support
