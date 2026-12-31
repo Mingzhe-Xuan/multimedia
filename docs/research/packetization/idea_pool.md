@@ -6,9 +6,9 @@ P2 与 P3 已通过，2027-01-01 开放登记。首轮视角不占用 Idea ID。
 
 | ID | 研究者及视角 | 机制、假设及反例 | 范围与基线 | 新颖性审核 | 动机审核 | 进度与证据 | 结案原因 |
 |---|---|---|---|---|---|---|---|
-| idea_001 | A1 可替代性 | 同位或邻位运动通道的有符号共失效应，若跨源不可复现则推翻 | GRACE IID20、30，14 项公共、同几何相位及无符号对照 | [PASS](reviews/idea_001-novelty.md) | 小实验准备 | [预注册](proposals/idea_001.md) | — |
-| idea_002 | D1 失真门槛 | 控制运动与残差活跃通道失分风险的重合，检验同分支边际下的联合分布 | GRACE IID30，IID10/20 对照，比较全局集中与分支集中 | [PASS](reviews/idea_002-novelty.md) | 小实验准备 | [预注册](proposals/idea_002.md) | — |
-| idea_003 | C1 参考传播 | 参考漂移是否反转当前失真集中的收益，需用发送端可见历史预测 | GRACE IID30，固定内容布局和无历史对照 | [PASS](reviews/idea_003-novelty.md) | 小实验准备 | [预注册](proposals/idea_003.md) | — |
-| idea_004 | B1 网络相关 | 保持包内容固定，仅按共失越阈关系选择包编号 | GRACE EP6，平稳起点及等均值突发对照 | [PASS](reviews/idea_004-novelty.md) | 小实验准备 | [预注册](proposals/idea_004.md) | — |
+| idea_001 | A1 可替代性 | 同位或邻位运动通道的有符号共失效应，若跨源不可复现则推翻 | GRACE IID20、30，14 项公共、同几何相位及无符号对照 | [PASS](reviews/idea_001-novelty.md) | Slurm 648 测量中 | [预注册](proposals/idea_001.md) | — |
+| idea_002 | D1 失真门槛 | 控制运动与残差活跃通道失分风险的重合，检验同分支边际下的联合分布 | GRACE IID30，IID10/20 对照，比较全局集中与分支集中 | [PASS](reviews/idea_002-novelty.md) | Slurm 650 测量中 | [预注册](proposals/idea_002.md) | — |
+| idea_003 | C1 参考传播 | 参考漂移是否反转当前失真集中的收益，需用发送端可见历史预测 | GRACE IID30，固定内容布局和无历史对照 | [PASS](reviews/idea_003-novelty.md) | Slurm 651 测量中 | [预注册](proposals/idea_003.md) | — |
+| idea_004 | B1 网络相关 | 保持包内容固定，仅按共失越阈关系选择包编号 | GRACE EP6，平稳起点及等均值突发对照 | [PASS](reviews/idea_004-novelty.md) | [REJECT](reviews/idea_004-motivation.md) | [预登记](proposals/idea_004.md) · [649](experiments/idea_004.md) | 两类仅 32、25 对，各需 54。局部效应不足以支持该包序方案 |
 
 提案写入 `proposals/<ID>.md`，两项审核分别写入 `reviews/<ID>-novelty.md` 和 `reviews/<ID>-motivation.md`。记录冻结日期、对照环境、否定条件与实际意义。按[研究目标](goal.md)处理补充证据和补位。
