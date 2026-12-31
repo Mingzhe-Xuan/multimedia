@@ -63,6 +63,8 @@ def test_bpg_probe_detects_invalid_streams():
     different = SimpleNamespace(bpg_encode=lambda x: (next(streams), *x.shape[1:], 3))
     with pytest.raises(RuntimeError, match="encodes differ"):
         check_bpg_driver(different, sizes)
+    with pytest.raises(RuntimeError, match="refresh differs"):
+        check_bpg_driver(good, [(128, 128)])
 
 
 def test_image_missing_inputs_never_visible():

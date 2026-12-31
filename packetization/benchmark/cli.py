@@ -73,7 +73,8 @@ def module_hash(name=None):
     folder = pkg if name is None else pkg / "strategies" / name
     out = hashlib.sha256()
     files = 0
-    for path in sorted(folder.rglob("*.py")):
+    relevant = {".py", ".c", ".sh", ".json", ".toml", ".yaml", ".yml"}
+    for path in sorted(p for p in folder.rglob("*") if p.suffix in relevant and p.is_file()):
         rel = path.relative_to(pkg)
         if name is None and any(piece.startswith("idea_") for piece in rel.parts):
             continue

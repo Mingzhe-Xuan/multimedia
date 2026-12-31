@@ -13,6 +13,13 @@ work=$(mktemp -d "$PACKET_ROOT/tmp/source-$SLURM_JOB_ID-XXXXXX")
 git archive "$PACKET_REV" packetization | tar -xf - -C "$work"
 cd "$work"
 source packetization/slurm/env.sh
+run_with_bpg() {
+    local count=${SLURM_CPUS_PER_TASK:?missing Slurm CPU count}
+    [[ $count =~ ^[1-4]$ ]] || return 2
+    cc -std=c11 -fPIC -O2 -Wall -Wextra -Werror -shared -DX265_CPUS="$count" \
+        packetization/slurm/x265_cpus.c -o "$work/x265_cpus.so" -ldl
+    LD_PRELOAD="$work/x265_cpus.so${LD_PRELOAD:+:$LD_PRELOAD}" python -u -m "$@"
+}
 case "$1" in
     bootstrap)
         python -m pip install --no-index --no-compile --only-binary=:all: \
@@ -44,17 +51,17 @@ case "$1" in
     sources)
         python -u -m packetization.datasets.video_identity
         ;;
-    bpg)
-        python -u -m packetization.codecs.probe --bpg-cpu
+    bpg|bpg2)
+        run_with_bpg packetization.codecs.probe --bpg-cpu
         ;;
     probe)
-        python -u -m packetization.codecs.probe
+        run_with_bpg packetization.codecs.probe
         ;;
     benchmark)
         shift
         python -m pip freeze --all | LC_ALL=C sort | cmp - "$PACKET_ROOT/env.freeze"
         nvidia-smi --query-gpu=name,driver_version --format=csv
-        python -u -m packetization.benchmark "$@"
+        run_with_bpg packetization.benchmark "$@"
         ;;
     *) echo "Unrecognized task" >&2; exit 2 ;;
 esac

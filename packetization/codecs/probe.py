@@ -25,6 +25,9 @@ def check_bpg_driver(driver, sizes=((128, 128), (768, 1280))):
             hashes.append(hashlib.sha256(stream).hexdigest())
         if hashes[0] != hashes[1]:
             raise RuntimeError("repeated BPG encodes differ")
+        if (height, width) == (128, 128) and hashes[0] != (
+                "5c26274306fac31329c575254f030e3fbd430579d4a406eec10ae781a06dadf0"):
+            raise RuntimeError("BPG refresh differs from unmodified control")
         print("BPG", height, width, size, hashes[0], flush=True)
 
 
@@ -33,7 +36,7 @@ def bpg_probe(base):
     folder, _ = model_files(base, "grace")
     with driver_directory(repo, folder):
         driver = load_driver(repo / "grace-gpu.py")
-        print("BPG CPU", os.cpu_count(), sorted(os.sched_getaffinity(0)), flush=True)
+        print("BPG CPU", os.cpu_count(), len(os.sched_getaffinity(0)), flush=True)
         check_bpg_driver(driver)
 
 

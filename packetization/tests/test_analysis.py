@@ -13,6 +13,25 @@ from packetization.strategies import baselines
 from test_runner import simulate
 
 
+def test_module_hash_tracks_native_code_and_isolates_plugins(tmp_path, monkeypatch):
+    from packetization.benchmark import cli
+    monkeypatch.setattr(cli, "__file__", str(tmp_path / "benchmark/cli.py"))
+    root = tmp_path / "slurm"
+    root.mkdir()
+    native = root / "x265_cpus.c"
+    native.write_text("original")
+    before = module_hash()
+    native.write_text("new version")
+    assert module_hash() != before
+    rule = tmp_path / "strategies/idea_123"
+    rule.mkdir(parents=True)
+    before = module_hash()
+    (rule / "settings.json").write_text("{}")
+    key = module_hash("idea_123")
+    (rule / "settings.json").write_text('{"key": 1}')
+    assert key != module_hash("idea_123") and before == module_hash()
+
+
 def completed(tmp_path, job, names=("grid",), change=None):
     dest = tmp_path / f"r-{job}"
     dest.mkdir()
