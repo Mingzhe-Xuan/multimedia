@@ -1,0 +1,17 @@
+# Slurm jobs
+
+Use the synchronized, clean benchmark tree on Guqq3. Set `PACKET_ROOT=/data/xmz/packetization` in the job submission environment. The wrapper passes the current revision and requests one GPU per experiment. Keep at most two active GPU jobs in this research project. Bootstrap and unit tests use CPU. The submission directory must be the repository root. All compute, compilation and batch validation run in Slurm.
+
+```bash
+export PACKET_ROOT=/data/xmz/packetization
+bash packetization/slurm/submit.sh bootstrap
+bash packetization/slurm/submit.sh test
+bash packetization/slurm/submit.sh --strategy qlds --codec resicomp --mode smoke --run-id first-image
+bash packetization/slurm/submit.sh --strategy element_random --mode smoke --run-id first-video
+bash packetization/slurm/submit.sh --strategy public --run-id dev-public
+bash packetization/slurm/submit.sh --strategy public --mode diagnostic --channels iid10,EP4,burst2,burst8 --limit 4 --packets 4 --model 512 --run-id diag-512-k4
+```
+
+Prerequisites include the dedicated Python 3.10 virtual environment with PyTorch/cu128 and the installed basic scientific dependencies, both pinned upstream clones, verified assets, the offline wheel bundles and Python headers under `cache/python-dev/usr/include`. The two existing wheelhouses are read-only sources. The first bootstrap writes `env.freeze` for this task. Each job uses an isolated Git archive of the submitted revision. The environment is checked before inference. Only local assets are read. No SSH proxy is needed inside compute jobs.
+
+Slurm stdout and stderr are combined in `jobs/KIND-JOBID.log`. Job metadata includes the revision, ID, time, host, elapsed runtime and exit code. Results go to `runs/RUNID-JOBID/`. The driver will not replace an existing directory. Keep `complete.json`, `meta.json`, `report.json` and `records.jsonl.gz` together. Only a complete, verified run may be used for comparisons.

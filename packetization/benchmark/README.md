@@ -1,0 +1,7 @@
+# Logical packet evaluator
+
+Run with the Slurm wrapper using the codec and strategy name. A sample is encoded once. The sender sees the current quantized planes, public geometry, channel family, frame number, an independent layout seed, packet budget and prior headers. It receives no trace, future plane, retransmission or receiver-only inputs. The public seed follows protocol v1 and is pre-agreed. A fixed 16-byte selector field is reserved on each logical packet, including those sent by baselines. A selector is repeated in full on every packet, with unused bytes treated as padding. Count actual selector bytes separately.
+
+The receiver checks the mapping using the selector alone before simulating drops. The table is valid for every nonempty set of payloads. With no surviving header the payload mask is empty. The mask identifier hashes the table identity and packet events. Distinct loss RNG domains are used for each video and repetition. Image repeats consume consecutive events within the same image. Rate estimation uses a separate common seed.
+
+The loop resets only the reference at the beginning of a five-frame window. Missing decoder output or nonfinite output fails the frame and dependent frames in that window. Exceptions invalidate a run. Clean prefixes may reuse the precomputed reference except in smoke runs. Timings cover sender selection and separately receiver layout reconstruction on the CPU, excluding neural inference and transmission.

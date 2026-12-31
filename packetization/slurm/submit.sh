@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${PACKET_ROOT:?set PACKET_ROOT to the task directory}"
+export PACKET_REV
+PACKET_REV=$(git rev-parse HEAD)
+git diff --quiet HEAD -- packetization
+test -d "$PACKET_ROOT/jobs"
+kind=benchmark
+flags=(--gres=gpu:1)
+case "${1:-}" in
+  bootstrap|test) kind=$1; shift; flags=(--time=00:20:00) ;;
+  --*) ;;
+  *) echo 'Pass --strategy NAME or bootstrap/test' >&2; exit 2 ;;
+esac
+sbatch --parsable -J "pkt-$kind" "${flags[@]}" -o "$PACKET_ROOT/jobs/$kind-%j.log" \
+    --export=ALL packetization/slurm/job.sh "$kind" "$@"
