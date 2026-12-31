@@ -3,6 +3,7 @@ from itertools import combinations
 import hashlib
 import json
 import os
+import subprocess
 
 import numpy as np
 
@@ -44,6 +45,30 @@ def content_profile(gray):
     return {"spatial": (variation(1) + variation(2)) / 2, "temporal": variation(0)}
 
 
+def decoded_frames(path, *, ignore_edits):
+    from imageio_ffmpeg import get_ffmpeg_exe
+    result = subprocess.run(
+        [get_ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror", "-threads", "2",
+         "-ignore_editlist", str(int(ignore_edits)), "-i", str(path), "-map", "0:v:0",
+         "-an", "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-"],
+        stdout=subprocess.PIPE, text=True, check=True)
+    lines = result.stdout.splitlines()
+    counts = [line[6:].strip() for line in lines if line.startswith("frame=")]
+    if not counts or not counts[-1].isdigit() or lines[-1] != "progress=end":
+        raise RuntimeError(f"missing final decoder count for {path}")
+    return int(counts[-1])
+
+
+def verify_frame_count(path, displayed, reported):
+    if displayed < 16:
+        raise ValueError(f"incomplete video {path}: {displayed}/{reported}")
+    if reported and reported != displayed:
+        # MP4 can count coded samples excluded from presentation by its edit list.
+        if (decoded_frames(path, ignore_edits=False) != displayed or
+                decoded_frames(path, ignore_edits=True) != reported):
+            raise ValueError(f"unexplained frame count for {path}: {displayed}/{reported}")
+
+
 def inspect(path, *, development=False):
     import cv2
     capture = cv2.VideoCapture(str(path))
@@ -67,10 +92,9 @@ def inspect(path, *, development=False):
             position += 1
     finally:
         capture.release()
-    if position < 16 or (total and position != total):
-        raise ValueError(f"incomplete video {path.name}: {position}/{total}")
+    verify_frame_count(path, position, total)
     profile = content_profile(gray) if development else None
-    return first.hexdigest(), position, images, profile
+    return first.hexdigest(), position, images, profile, total
 
 
 def development_groups(summaries):
@@ -95,8 +119,10 @@ def scan(base):
     summaries = {}
     for item in manifest["files"]:
         name = item["path"]
-        first, count, images, profile = inspect(folder / name, development=item["split"] == "dev")
-        summaries[name] = dict(split=item["split"], first16=first, frames=count)
+        first, count, images, profile, reported = inspect(
+            folder / name, development=item["split"] == "dev")
+        summaries[name] = dict(split=item["split"], first16=first, frames=count,
+                               reported_frames=reported)
         if profile is not None:
             summaries[name]["profile"] = profile
         signatures[name] = images

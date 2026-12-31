@@ -1,8 +1,9 @@
 import numpy as np
 import pytest
 
+from packetization.datasets import video_identity
 from packetization.datasets.video_identity import (compare_signatures, content_profile,
-                                                    development_groups, inspect)
+                                                    development_groups, inspect, verify_frame_count)
 
 
 def test_screen_similar_and_distinct():
@@ -52,3 +53,49 @@ def test_inspection_uses_profiles_only_on_request(monkeypatch):
     assert inspect("prefix")[3] is None and not calls
     assert inspect("prefix", development=True)[3] == {"spatial": 0., "temporal": 0.}
     assert len(calls) == 16
+
+
+def test_edit_list_requires_two_matching_counts(monkeypatch):
+    calls = []
+
+    def count(path, *, ignore_edits):
+        calls.append((path, ignore_edits))
+        return 140 if ignore_edits else 139
+
+    monkeypatch.setattr(video_identity, "decoded_frames", count)
+    verify_frame_count("plain", 140, 140)
+    with pytest.raises(ValueError, match="incomplete"):
+        verify_frame_count("short", 15, 140)
+    assert not calls
+    verify_frame_count("video-5.mp4", 139, 140)
+    assert calls == [("video-5.mp4", False), ("video-5.mp4", True)]
+    with pytest.raises(ValueError, match="unexplained"):
+        verify_frame_count("truncated", 138, 140)
+    with pytest.raises(ValueError, match="unexplained"):
+        verify_frame_count("bad declaration", 139, 141)
+
+
+def test_strict_display_count_and_decode_errors(monkeypatch):
+    import subprocess
+    import sys
+    from types import SimpleNamespace
+    monkeypatch.setitem(sys.modules, "imageio_ffmpeg", SimpleNamespace(get_ffmpeg_exe=lambda: "ffmpeg"))
+    replies = iter(["frame=1\nprogress=continue\nframe=139\nprogress=end\n",
+                    "frame=139\nprogress=continue\n", "progress=end\n", None])
+
+    def run(cmd, **kwargs):
+        assert "-xerror" in cmd and kwargs["check"]
+        assert cmd[cmd.index("-fps_mode") + 1] == "passthrough"
+        assert cmd[cmd.index("-ignore_editlist") + 1] == "0"
+        answer = next(replies)
+        if answer is None:
+            raise subprocess.CalledProcessError(1, cmd)
+        return SimpleNamespace(stdout=answer)
+
+    monkeypatch.setattr(video_identity.subprocess, "run", run)
+    assert video_identity.decoded_frames("video-5.mp4", ignore_edits=False) == 139
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="final decoder count"):
+            video_identity.decoded_frames("bad", ignore_edits=False)
+    with pytest.raises(subprocess.CalledProcessError):
+        verify_frame_count("corrupt", 139, 140)
