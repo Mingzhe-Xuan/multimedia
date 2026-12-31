@@ -1,0 +1,13 @@
+# Data and weight intake
+
+Under `PACKET_ROOT/inputs`, stage a binary file using the basename from `ASSETS` followed by `.upload`. In a Slurm job run `python -m packetization.datasets ASSET SHA256` with the SHA-256 of the local source. Files are published only after validation. Extracted files and the split manifest live under `PACKET_ROOT/assets/ASSET`. Each record includes the byte count and SHA-256. The receiver must have read access to the task directory.
+
+Public sources:
+
+- [GRACE](https://github.com/UChi-JCL/Grace) links the GraceVideos.zip (testvideos only) and grace_models.tar archives. The selected transfer bundle contains only the original grace/2048_freeze.model, grace/512_freeze.model and other/*.npy. Record the full source hash and selected bundle hash.
+- [ResiComp checkpoints](https://drive.google.com/drive/folders/1vUpebtcCJpb8DgCiKS0UrP3JPVDFdatU) supply ResiComp_alpha=0.1_lambda_0.0017.pth.tar, here named resicomp.pth.tar.
+- [Kodak](https://r0k.us/graphics/kodak/) provides 24 original PNGs. Transfer in a flat uncompressed tar.
+- [CLIC professional validation](https://data.vision.ee.ethz.ch/cvl/clic/professional_valid_2020.zip) uses the official zip with SHA-256 `00be38092ade2ab5163b65f7f6523d46c7bca147007f559adbb02c0afc236b7d`.
+- Offline wheels use a flat tar of PyPI-verified binary distributions.
+
+Scripts do not trust an archive path, unpack a link, or overwrite a completed asset. Compare source identity before using numbered videos in confirmatory experiments. Equal bytes are rejected during data intake and name-independent video grouping still needs manual or metadata validation.
