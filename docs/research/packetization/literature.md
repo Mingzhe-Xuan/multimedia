@@ -19,6 +19,8 @@
 |---|---|
 | [Reparo 图 3](https://arxiv.org/html/2305.14135v3) 与 [NeuralMDC 图 4](https://arxiv.org/html/2412.07922v1) | 四包奇偶网格和交织描述提供空间分散对照。描述、潜在特征单元、实际网络包属于不同层次，移植时只比较布局 |
 | [Burst-loss-resilient packetization of video](https://pubmed.ncbi.nlm.nih.gov/21435974/) | 在传统视频中已考虑发送顺序相近的宏块在空间中应远离。新方案须解释神经特征、实际恢复过程或新约束让哪一项结论发生改变 |
+| [Im 与 Pearmain，ICME 2006，第 3 节及图 3](https://www.cecs.uci.edu/~papers/icme06/pdfs/0001445.pdf) | H.264 的 FMO 已估计一个宏块送达给自身及相邻宏块错误隐藏带来的失真改善，再按比特预算选高优先级组。局部可恢复性的概念已有前例，等可靠逻辑包与神经解码的差异须能产生独立预测 |
+| [van der Schaar 与 Turaga，第 3–5 节](https://www.ece.ucdavis.edu/~akella/282S05/adaptivepacketization_final.pdf) | 按内容和信道将同一时空子带的多个编码块聚合，并联合优化包大小与 MAC 重传。估计单块丢失会影响哪些帧也已有先例。公平对照需明确本项目没有额外重传且逻辑容量固定 |
 | [PASG](https://arxiv.org/abs/2612.09786) | 冻结图像模型的显著性分组、依赖重放和差异保护。若主张按重要性分包，须单独对比同预算的重要性排序，并隔离保护资源和 ROI 评价口径 |
 | [WVTC](https://arxiv.org/abs/2608.08698) | 结构与预测 token 混排、时域新颖度及信道感知调度。要区分包内容、发送时机、编码调制和接收模型的贡献 |
 | [Semantic-Aware NVC](https://arxiv.org/abs/2609.16279) | 特征重要性与多可靠性流联动。在所有逻辑包同等可靠的条件下，不能直接沿用其分级保护收益 |
