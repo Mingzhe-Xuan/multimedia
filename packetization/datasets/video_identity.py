@@ -34,10 +34,21 @@ def compare_signatures(left, right):
                 peak_correlation=float(corr.max()), flag=hits >= 2)
 
 
-def inspect(path):
+def content_profile(gray):
+    """Descriptive measurements on the first sixteen development frames."""
+    x = np.stack(gray).astype(np.float32)
+    if x.ndim != 3 or len(x) != 16 or min(x.shape[1:]) < 2 or not np.isfinite(x).all():
+        raise ValueError("expected 16 finite grayscale frames")
+    def variation(axis):
+        return float(np.abs(np.diff(x, axis=axis)).mean(dtype=np.float64))
+    return {"spatial": (variation(1) + variation(2)) / 2, "temporal": variation(0)}
+
+
+def inspect(path, *, development=False):
     import cv2
     capture = cv2.VideoCapture(str(path))
     images = []
+    gray = []
     first = hashlib.sha256()
     position = 0
     try:
@@ -48,6 +59,9 @@ def inspect(path):
                 break
             if position < 16:
                 first.update(frame.tobytes())
+                if development:
+                    preview = cv2.resize(frame, (256, 144), interpolation=cv2.INTER_AREA)
+                    gray.append(cv2.cvtColor(preview, cv2.COLOR_BGR2GRAY))
             if position in (0, 5, 10, 15) or position % max(1, total // 20) == 0:
                 images.append(cv2.resize(frame, (24, 16), interpolation=cv2.INTER_AREA))
             position += 1
@@ -55,7 +69,19 @@ def inspect(path):
         capture.release()
     if position < 16 or (total and position != total):
         raise ValueError(f"incomplete video {path.name}: {position}/{total}")
-    return first.hexdigest(), position, images
+    profile = content_profile(gray) if development else None
+    return first.hexdigest(), position, images, profile
+
+
+def development_groups(summaries):
+    dev = [name for name, row in summaries.items() if row["split"] == "dev"]
+    middle = len(dev) // 2
+    out = {}
+    for metric in ("spatial", "temporal"):
+        names = sorted(dev, key=lambda name: (summaries[name]["profile"][metric],
+                                             int(name.split("-")[1].split(".")[0])))
+        out[metric] = {"low": names[:middle], "high": names[middle:]}
+    return out
 
 
 def scan(base):
@@ -69,8 +95,10 @@ def scan(base):
     summaries = {}
     for item in manifest["files"]:
         name = item["path"]
-        first, count, images = inspect(folder / name)
+        first, count, images, profile = inspect(folder / name, development=item["split"] == "dev")
         summaries[name] = dict(split=item["split"], first16=first, frames=count)
+        if profile is not None:
+            summaries[name]["profile"] = profile
         signatures[name] = images
     flags = []
     checked = 0
@@ -83,7 +111,7 @@ def scan(base):
                               exact_prefix=duplicate, **result))
         checked += 1
     return dict(opencv=cv2.__version__, source_sha=manifest["sha256"], pairs=checked,
-                items=summaries, flags=flags)
+                items=summaries, flags=flags, development_groups=development_groups(summaries))
 
 
 if __name__ == "__main__":
