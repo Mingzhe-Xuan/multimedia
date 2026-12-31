@@ -12,3 +12,18 @@ sbatch --parsable --export=ALL -J pkt-quota-verify -o "$PACKET_ROOT/jobs/offline
 ```
 
 The JSON report under `$PACKET_ROOT/jobs/offline-quota-JOB.json` counts the 375 distinct sample-frame assignments and 2,250 paired observations common to the quota control of [study 002](../../docs/research/packetization/experiments/idea_002.md). The full nine-channel run also goes through the usual [independent receiver audit](../../packetization/analysis/README.md).
+
+## Core delivery and window quality
+
+For [006](../../docs/research/packetization/proposals/idea_006.md) use the same two exports as above and submit a CPU job.
+
+```bash
+sbatch --parsable --export=ALL -J pkt-prefix -o "$PACKET_ROOT/jobs/offline-prefix-%j.log" \
+  packetization_studies/offline/run.sh prefix
+```
+
+The job first reads the 636 public matrix and the 652 latent statistics. It persists `jobs/prefix-lock-JOB.json` containing the fit and three window predictions for each held-out source before opening 650. The hash of this record is also in `jobs/offline-prefix-JOB.json`. Public scores, packet events, alignment, and focused slots must agree exactly.
+
+`prefix_fit.py` implements weighted leave-one-source-out training, threshold selection, blocked label permutations and resampled fits. `prefix.py` applies frozen choices to complete five-frame paths, checks the predeclared conditions and exports counts. The three endpoints are the equal mirror average, C0 and C1. Only C1 is the intended deployment arm. The primary comparisons include all 26 fixed controls and four declared adaptive controls. A separate diagnostic adds a constant estimated from concentration outcomes, the training-optimal cut of the dispersion fit, and a three-frame analytic reference. The last three one-variable predictors use privileged data and are always excluded from the ranking.
+
+In each channel `counts` uses axes rule, endpoint and source, with 45 observations per source. `masks` has axes rule, source and window. `splits.events` is keyed by lost data count, received refresh bit and first-frame flag. Median splits use the strict upper half. `quality` includes average PSNR, P05, variance in squared dB, maximum miss streaks across and within windows, meaningful and charged header bytes per frame. Header length estimates refer to the registered encoding. No adaptive implementation is run here.
