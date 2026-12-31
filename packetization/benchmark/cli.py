@@ -24,7 +24,7 @@ from . import evaluate_sample
 from .report import read_rows, summarize, write_json
 
 
-def parse(argv=None):
+def parse(argv=None, *, freezing=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--strategy", required=True)
     parser.add_argument("--codec", choices=("grace", "resicomp"), default="grace")
@@ -58,8 +58,12 @@ def parse(argv=None):
         if args.channels or args.repeats is not None or args.packets != 10:
             raise ValueError("smoke controls are fixed")
         args.limit = args.limit or 1
-    if args.split == "test" and not args.lock:
+    if freezing and (args.split != "test" or args.lock is not None):
+        raise ValueError("freeze requires --split test and no input lock")
+    if args.split == "test" and not args.lock and not freezing:
         raise ValueError("held-out split requires a preregistered final lock")
+    if args.split != "test" and args.lock:
+        raise ValueError("locks apply only to the held-out split")
     design = Design(args.codec, args.split, args.packets,
                     args.model or ("2048" if args.codec == "grace" else "0.0017"),
                     args.repeats if args.repeats is not None else repeats,
@@ -96,6 +100,16 @@ def allocate(parent, run_id, job_id):
     return folder
 
 
+def lock_metadata(base, revision, d, names, chosen, model_sha):
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("unresolved Git revision")
+    return dict(protocol=VERSION, revision=revision, code_sha=module_hash(),
+                strategy_shas={n: module_hash(n) for n in names if n.startswith("idea_")},
+                design=asdict(d), strategies=names, model_sha=model_sha,
+                inputs=[dict(sample=p.name, source_sha=sha) for p, sha in chosen],
+                environment_sha=digest(base / "env.freeze"))
+
+
 def check_lock(path, meta):
     keys = ("revision", "protocol", "design", "strategies", "inputs", "model_sha",
             "code_sha", "strategy_shas", "environment_sha")
@@ -126,15 +140,12 @@ def main(argv=None):
         raise ValueError("bad split range")
     strategies = [Strategy(name) for name in names]
     codec = build(base, d)
-    meta = dict(protocol=VERSION, revision=revision, code_sha=module_hash(),
-                strategy_shas={n: module_hash(n) for n in names if n.startswith("idea_")},
-                design=asdict(d), strategies=names, job=job, gpu=torch.cuda.get_device_name(),
-                model_sha=codec.model_sha, torch=str(torch.__version__),
-                upstream=GRACE_VERSION if d.codec == "grace" else RESICOMP_VERSION,
-                inputs=[dict(sample=p.name, source_sha=sha) for p, sha in chosen],
-                environment_sha=digest(base / "env.freeze"))
+    meta = lock_metadata(base, revision, d, names, chosen, codec.model_sha)
     if d.split == "test":
         check_lock(args.lock, meta)
+        meta["lock_sha"] = digest(args.lock)
+    meta.update(job=job, gpu=torch.cuda.get_device_name(), torch=str(torch.__version__),
+                upstream=GRACE_VERSION if d.codec == "grace" else RESICOMP_VERSION)
     write_json(folder / "meta.json", meta)
     metric = Quality(d.split == "test")
     audits = {}

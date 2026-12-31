@@ -8,7 +8,7 @@ test -d "$PACKET_ROOT/jobs"
 kind=benchmark
 flags=(--gres=gpu:1)
 case "${1:-}" in
-  bootstrap|test|analyze|sources) kind=$1; shift; flags=(--time=00:25:00) ;;
+  bootstrap|test|analyze|sources|freeze) kind=$1; shift; flags=(--time=00:25:00) ;;
   bpg) kind=$1; shift; flags=(--time=00:03:00) ;;
   bpg2) kind=$1; shift; flags=(--time=00:03:00 --cpus-per-task=2) ;;
   probe) kind=$1; shift; flags=(--time=00:10:00 --gres=gpu:1) ;;

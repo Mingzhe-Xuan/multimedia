@@ -115,6 +115,34 @@ def test_cli_and_lock(tmp_path):
         check_lock(lock, dict(meta, strategies=["foo"]))
 
 
+def test_prepare_lock_without_inference(tmp_path, monkeypatch):
+    import json
+    from packetization.benchmark import freeze
+    from packetization.benchmark.cli import lock_metadata
+    chosen = [(tmp_path / "synthetic.mp4", "b" * 64)]
+    monkeypatch.setattr(freeze, "samples", lambda *args: chosen)
+    monkeypatch.setattr(freeze, "model_files", lambda *args: (None, "c" * 64))
+    (tmp_path / "env.freeze").write_text("mock")
+    rev = "a" * 40
+    options = ["--split", "test", "--strategy", "grid"]
+    lock = freeze.freeze(tmp_path, "10", rev, options)
+    _, names, d = parse([*options, "--lock", str(lock)])
+    expected = lock_metadata(tmp_path, rev, d, names, chosen, "c" * 64)
+    check_lock(lock, expected)
+    assert json.loads(lock.read_text())["inputs"][0]["sample"] == "synthetic.mp4"
+    for key in expected:
+        with pytest.raises(ValueError):
+            check_lock(lock, {**expected, key: None})
+    with pytest.raises(FileExistsError):
+        freeze.freeze(tmp_path, "10", rev, options)
+    for bad in [["--strategy", "public"], [*options, "--lock", "bad"],
+                [*options, "--mode", "diagnostic"], [*options, "--limit", "1"]]:
+        with pytest.raises(ValueError):
+            freeze.freeze(tmp_path, "11", rev, bad)
+    with pytest.raises(ValueError):
+        parse(["--strategy", "public", "--lock", "irrelevant"])
+
+
 def test_output_integrity(tmp_path):
     folder = allocate(tmp_path, "trial", "1")
     assert allocate(tmp_path, "trial", "2") != folder

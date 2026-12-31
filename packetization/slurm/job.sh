@@ -48,6 +48,11 @@ case "$1" in
         shift
         python -u -m packetization.analysis "$@"
         ;;
+    freeze)
+        shift
+        python -m pip freeze --all | LC_ALL=C sort | cmp - "$PACKET_ROOT/env.freeze"
+        python -u -m packetization.benchmark.freeze "$@"
+        ;;
     sources)
         python -u -m packetization.datasets.video_identity
         ;;
