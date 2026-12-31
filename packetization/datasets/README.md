@@ -11,3 +11,5 @@ Public sources:
 - Offline wheels use a flat tar of PyPI-verified binary distributions.
 
 Scripts do not trust an archive path, unpack a link, or overwrite a completed asset. Compare source identity before using numbered videos in confirmatory experiments. Equal bytes are rejected during data intake and name-independent video grouping still needs manual or metadata validation.
+
+For the exact public video and image-model archives, `--segments` accepts parallel SFTP inputs described by [segments.json](segments.json). Use `BASENAME.upload` for the first segment and `BASENAME.partN.upload` for each further segment, numbered from 1. The original partial transfer can be longer than its first segment. Only its specified prefix is read. Each segment and the whole reassembled file must match the source SHA-256 before publication. This option changes transport only.

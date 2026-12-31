@@ -8,6 +8,7 @@ import pytest
 
 from packetization.configs import Design, PRIMARY, split_video
 from packetization.datasets import ASSETS, digest, prepare, samples
+from packetization.datasets.assemble import combine
 
 
 def bundle(tmp, key):
@@ -84,3 +85,28 @@ def test_videos(tmp_path, n, duplicate):
         dev = samples(tmp_path, "grace", "dev")
         assert [p.stem for p, _ in dev][:4] == ["video-0", "video-1", "video-5", "video-6"]
         assert all(digest(p) == h for p, h in dev)
+
+
+def test_segmented_intake(tmp_path):
+    from hashlib import sha256
+
+    first, last = b"012345", b"6789"
+    data = first + last
+    expected = sha256(data).hexdigest()
+    names = ["resicomp.pth.tar", "resicomp.pth.tar.part1"]
+    segments = [(n, len(raw), sha256(raw).hexdigest()) for n, raw in zip(names, (first, last))]
+    head, tail = [tmp_path / (n + ".upload") for n in names]
+    head.write_bytes(data[:7])
+    for payload in [last[:-1], last + b"0", last[::-1]]:
+        tail.write_bytes(payload)
+        with pytest.raises(ValueError):
+            combine(tmp_path, names[0], expected, segments)
+        assert not (tmp_path / names[0]).exists()
+    tail.write_bytes(last)
+    with pytest.raises(ValueError):
+        combine(tmp_path, names[0], "0"*64, segments)
+    with pytest.raises(ValueError):
+        combine(tmp_path, names[0], expected, [("../escape", 1, expected)])
+    for _ in range(2):
+        assert combine(tmp_path, names[0], expected, segments).read_bytes() == data
+    assert head.read_bytes() == data[:7]

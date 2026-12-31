@@ -29,7 +29,19 @@ def test_spatial_order(name):
         assert np.array_equal(ids.reshape(4, 4), np.tile([[0, 1], [2, 3]], (2, 2)))
     if name == "block":
         assert np.array_equal(ids.reshape(4, 4), np.kron([[0, 1], [2, 3]], np.ones((2, 2))))
+    if name == "row":
+        assert np.array_equal(ids.reshape(4, 4), np.tile(np.arange(4), (4, 1)))
+    if name == "row_groups":
+        assert np.array_equal(ids.reshape(4, 4), np.tile(np.arange(4), (4, 1)).T)
+    if name == "fixed_random":
+        assert np.array_equal(ids, np.random.default_rng(0).permutation(16) % 4)
     assert np.array_equal(np.bincount(ids), [4]*4)
+
+
+def test_grace_contiguous_controls():
+    spec = Spec(((3, 2, 5), (5, 2, 7)), 4, 12, 1, "iid10")
+    assert np.array_equal(baselines.layout("flat_block", spec), np.arange(100)//25)
+    assert np.array_equal(baselines.layout("flat_interleave", spec), np.arange(100) % 4)
 
 
 def test_invalid_and_distinct():
@@ -40,7 +52,12 @@ def test_invalid_and_distinct():
                 np.full(spec.units, spec.packets), np.full(spec.units, -1)]:
         with pytest.raises(ValueError):
             validate(spec, bad)
-    assert len({baselines.layout(n, spec).tobytes() for n in baselines.NAMES}) == len(baselines.NAMES)
+    # With W divisible by K, flattened CHW index modulo K equals column modulo K.
+    assert np.array_equal(baselines.layout("row", spec), baselines.layout("flat_interleave", spec))
+    assert len({baselines.layout(n, spec).tobytes() for n in baselines.NAMES}) == len(baselines.NAMES)-1
+    for planes in (((12, 8, 13),), ((12, 8, 12), (5, 4, 7))):
+        distinct = Spec(planes, 6, 123, 0, "EP6")
+        assert len({baselines.layout(n, distinct).tobytes() for n in baselines.NAMES}) == len(baselines.NAMES)
     with pytest.raises(ValueError):
         Strategy("../anything")
 

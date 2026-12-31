@@ -4,8 +4,10 @@ import math
 
 import numpy as np
 
-SPATIAL = ("raster", "block", "row", "grid", "hilbert", "qlds", "random")
-VIDEO = ("element_random", "cross_channel", "channel_interleave")
+SPATIAL = ("raster", "block", "row", "row_groups", "grid", "hilbert", "qlds",
+           "random", "fixed_random")
+VIDEO = ("element_random", "cross_channel", "channel_interleave", "flat_block",
+         "flat_interleave")
 NAMES = SPATIAL + VIDEO
 
 
@@ -69,7 +71,12 @@ def _order(name, h, w, k):
     elif name == "block":
         key = (y * rows // h) * cols + x * cols // w
     elif name == "row":
+        key = x % k
+    elif name == "row_groups":
         key = y % k
+    elif name == "fixed_random":
+        permutation = np.random.default_rng(0).permutation(h*w)
+        return np.argsort(permutation % k, kind="stable")
     else:
         raise ValueError(name)
     return key.ravel().argsort(kind="stable")
@@ -96,6 +103,14 @@ def _fixed(name, planes, packets):
 def _layout(name, planes, packets, seed):
     n = sum(map(math.prod, planes))
     rng = np.random.default_rng(seed)
+    if name in ("flat_block", "flat_interleave"):
+        sizes = np.diff(np.arange(packets+1, dtype=np.int64)*n//packets)
+        if name == "flat_block":
+            return np.repeat(np.arange(packets, dtype=np.int32), sizes)
+        # Complete cycles followed by exactly the packet IDs with an extra slot.
+        cycles = n // packets
+        order = np.tile(np.arange(packets, dtype=np.int32), cycles)
+        return np.concatenate((order, np.flatnonzero(sizes > cycles).astype(np.int32)))
     if name == "element_random":
         indices = rng.permutation(n)
         ids = np.empty(n, dtype=np.int32)

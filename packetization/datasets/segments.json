@@ -1,0 +1,36 @@
+{
+  "resicomp.pth.tar": [
+    [
+      "resicomp.pth.tar",
+      134217728,
+      "6a6242931b8d3f8f53f1244050cad86a257ba0fca952b70c9ab4a1464d4f2b4d"
+    ],
+    [
+      "resicomp.pth.tar.part1",
+      134217728,
+      "1b1ad3e180f5febace5a0a13ae118a42801a736a31854c64c07208f1667fb04e"
+    ],
+    [
+      "resicomp.pth.tar.part2",
+      134217728,
+      "6116df4358491b01dc82cc2d5e588c7e47bc33643e0c543616aa0ae95a2db036"
+    ],
+    [
+      "resicomp.pth.tar.part3",
+      120819407,
+      "38b0d1a90e3279e3d13e77387b4aaba87c1785e3dbe1d0cc0e5e40d32e106d2c"
+    ]
+  ],
+  "GraceVideos.zip": [
+    [
+      "GraceVideos.zip",
+      150994944,
+      "efab2a846539070069fb9725a45d7758076eb659c82e39206cd23c25e25336dc"
+    ],
+    [
+      "GraceVideos.zip.part1",
+      134444908,
+      "47b6e76d92c08f49301fb96a6ba7d87c747e1c0d92b8d888d05d4a20cb898846"
+    ]
+  ]
+}
