@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -5,7 +6,7 @@ import pytest
 import torch
 
 from packetization.codecs import check_parameters, Frame
-from packetization.codecs.grace import VideoCodec, load_driver, planes
+from packetization.codecs.grace import VideoCodec, driver_directory, load_driver, planes
 from packetization.codecs.resicomp import ImageCodec, padding
 from packetization.metrics.quality import mse
 
@@ -23,6 +24,22 @@ def test_tensor_geometry():
         check_parameters(layer, {})
     with pytest.raises(RuntimeError):
         check_parameters(layer, {**layer.state_dict(), "weight": torch.ones(4, 2)})
+
+
+def test_driver_directory(tmp_path, monkeypatch):
+    cwd = Path.cwd()
+    links = {}
+    def emulate_symlink(path, target, target_is_directory):
+        assert target_is_directory
+        links[path.name] = target
+        path.mkdir()
+    monkeypatch.setattr(Path, "symlink_to", emulate_symlink)
+    with pytest.raises(RuntimeError, match="driver failed"):
+        with driver_directory(tmp_path / "repo", tmp_path / "assets"):
+            assert Path.cwd() != cwd and Path("libs").is_dir() and Path("models").is_dir()
+            assert links == {"libs": tmp_path / "repo/libs", "models": tmp_path / "assets/models"}
+            raise RuntimeError("driver failed")
+    assert Path.cwd() == cwd
 
 
 def test_driver_selection(tmp_path):

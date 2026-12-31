@@ -1,5 +1,6 @@
 """Packet erasure adapter to the pinned, separately installed GRACE distribution."""
 import ast
+from contextlib import contextmanager
 import copy
 import math
 import os
@@ -14,6 +15,21 @@ from PIL import Image
 import torch
 
 from packetization.codecs import Frame, check_parameters, model_files, upstream
+
+
+@contextmanager
+def driver_directory(repo, folder):
+    # The GRACE import itself checks for models/other, even in the CPU-only probe.
+    cwd = Path.cwd()
+    with TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "libs").symlink_to(repo / "libs", target_is_directory=True)
+        (tmp / "models").symlink_to(folder / "models", target_is_directory=True)
+        try:
+            os.chdir(tmp)
+            yield
+        finally:
+            os.chdir(cwd)
 
 
 def load_driver(path):
@@ -67,19 +83,11 @@ class VideoCodec:
         repo = upstream(root, "grace")
         folder, self.model_sha = model_files(root, "grace")
         checkpoint = folder / "models" / "grace" / f"{model}_freeze.model"
-        cwd = Path.cwd()
-        with TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            (tmp / "libs").symlink_to(repo / "libs", target_is_directory=True)
-            (tmp / "models").symlink_to(folder / "models", target_is_directory=True)
-            try:
-                os.chdir(tmp)
-                self.driver = load_driver(repo / "grace-gpu.py")
-                model_obj = self.driver.GraceInterface(
-                    {"path": str(checkpoint)}, scale_factor={"2048": 1., "512": .5}[model])
-                self.model = self.driver.AEModel(None, model_obj)
-            finally:
-                os.chdir(cwd)
+        with driver_directory(repo, folder):
+            self.driver = load_driver(repo / "grace-gpu.py")
+            model_obj = self.driver.GraceInterface(
+                {"path": str(checkpoint)}, scale_factor={"2048": 1., "512": .5}[model])
+            self.model = self.driver.AEModel(None, model_obj)
         state = torch.load(checkpoint, map_location="cpu", weights_only=True)
         self.parameter_count = check_parameters(model_obj.gracemodel.model, state)
 

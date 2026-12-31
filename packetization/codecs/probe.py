@@ -3,14 +3,12 @@ import argparse
 import faulthandler
 import hashlib
 import os
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import numpy as np
 import torch
 
-from packetization.codecs import upstream
-from packetization.codecs.grace import VideoCodec, load_driver
+from packetization.codecs import model_files, upstream
+from packetization.codecs.grace import VideoCodec, driver_directory, load_driver
 from packetization.configs import root
 from packetization.datasets import verified_upload
 from packetization.metrics.quality import Quality, mse, verify_pixels
@@ -32,16 +30,11 @@ def check_bpg_driver(driver, sizes=((128, 128), (768, 1280))):
 
 def bpg_probe(base):
     repo = upstream(base, "grace")
-    cwd = Path.cwd()
-    with TemporaryDirectory() as tmp:
-        (Path(tmp) / "libs").symlink_to(repo / "libs", target_is_directory=True)
-        try:
-            os.chdir(tmp)
-            driver = load_driver(repo / "grace-gpu.py")
-            print("BPG CPU", os.cpu_count(), sorted(os.sched_getaffinity(0)), flush=True)
-            check_bpg_driver(driver)
-        finally:
-            os.chdir(cwd)
+    folder, _ = model_files(base, "grace")
+    with driver_directory(repo, folder):
+        driver = load_driver(repo / "grace-gpu.py")
+        print("BPG CPU", os.cpu_count(), sorted(os.sched_getaffinity(0)), flush=True)
+        check_bpg_driver(driver)
 
 
 def probe(base):
