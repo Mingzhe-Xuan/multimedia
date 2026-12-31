@@ -2,7 +2,7 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift` or `support` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` or `width` as the argument.
 
 ```bash
 export PACKET_ROOT=/data/xmz/packetization
@@ -18,6 +18,14 @@ The working directory is a Git snapshot. `reports/EXPERIMENT-JOB/controls.tar.gz
 `support` has no approval decision. Its outputs describe sparsity and squared magnitudes before loss on the 25 development videos. Each of 15 frames has per-channel counts and energy for the concatenated 128 motion and 96 residual channels. The presence of a nonzero symbol at any channel makes a spatial site active. The scorer verifies all clean errors against the archived primary matrix.
 
 For the combined capacity of the first 1, 2, 3, 5 and 10 packets, `current` is the share captured by as many complete top channels as fit, with ties resolved by index. `other_sources` uses a separate order per held-out source, learned from mean per-frame shares in the other 24 sources. `previous` uses the preceding frame's order, falling back to the other-source list on the first frame. Frames with no mass contribute zero to training and are counted separately from the reported coverage. `symbol_oracle` permits arbitrary individual symbols with a free map and is only an upper bound on captured mass. None of these descriptive lists is a candidate packet layout, a distortion estimate or a license to send an uncounted mapping.
+
+## Three-share survival
+
+[005](../../docs/research/packetization/proposals/idea_005.md) starts with `width`. This experiment never constructs a deployable layout. It first records 75 calibration observations (first five development sources) and selects 112 channels by average nonzero fraction. For each of the other 20 sources at P1/6/11, the 66 most active dictionary channels are cut into three equal, publicly shuffled parts. All eight reception subsets are paired with the same external impairment. The other 158 channels lose exactly one third of their symbols rounded down. The refresh patch arrives. The public frame seed uses domains `idea005-core`, `idea005-anchor-A` and `idea005-anchor-B`.
+
+Outputs have axes source, anchor, subset in the explicit order of `bits`. The fixed anchor group requires exactly three or at least two parts for every one of eight subsets. Only if both groups occur at least six times does a second pass repeat all observations with a new external mask and unchanged parts. The second-pass probability contrast is averaged within source before averaging over sources with that group. Both passes are diagnostics on clean references. A positive result only authorizes the next preregistered control. Each digest encodes a little-endian int64 vector, with masks packed first via NumPy's default bit order.
+
+The primary contrast compares slots 456 with 159. A second check averages over 123/456/789 versus 147/258/369, all three cyclic assignments and reflections. Each share visits every physical slot the same number of times in both arms. Both contrasts must preserve the registered direction before proceeding.
 
 ## Interaction
 

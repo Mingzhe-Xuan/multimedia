@@ -10,6 +10,6 @@ P2 与 P3 已通过，2027-01-01 开放登记。首轮视角不占用 Idea ID。
 | idea_002 | D1 失真门槛 | 控制运动与残差活跃通道失分风险的重合，检验同分支边际下的联合分布 | GRACE IID30，IID10/20 对照，比较全局集中与分支集中 | [PASS](reviews/idea_002-novelty.md) | Slurm 650 测量中 | [预注册](proposals/idea_002.md) | — |
 | idea_003 | C1 参考传播 | 参考漂移是否反转当前失真集中的收益，需用发送端可见历史预测 | GRACE IID30，固定内容布局和无历史对照 | [PASS](reviews/idea_003-novelty.md) | Slurm 651 测量中 | [预注册](proposals/idea_003.md) | — |
 | idea_004 | B1 网络相关 | 保持包内容固定，仅按共失越阈关系选择包编号 | GRACE EP6，平稳起点及等均值突发对照 | [PASS](reviews/idea_004-novelty.md) | [REJECT](reviews/idea_004-motivation.md) | [预登记](proposals/idea_004.md) · [649](experiments/idea_004.md) | 两类仅 32、25 对，各需 54。局部效应不足以支持该包序方案 |
-| idea_005 | B2 突发长度与内容 | 在等可靠信道上联动活跃通道数、承载包数及相邻性，检验达标所需留存份数 | GRACE EP6，平稳与打乱位置对照，比较静态宽度、重要性单调排序和全部公共布局 | 待审 | 未进入 | 提案登记，待独审 | — |
+| idea_005 | B2 突发长度与内容 | 在等可靠信道上联动活跃通道数、承载包数及相邻性，检验达标所需留存份数 | GRACE EP6，平稳与打乱位置对照，比较静态宽度、重要性单调排序和全部公共布局 | [PASS](reviews/idea_005-novelty.md) | 准备 60 帧阈值检验 | [预登记](proposals/idea_005.md) | — |
 
 提案写入 `proposals/<ID>.md`，两项审核分别写入 `reviews/<ID>-novelty.md` 和 `reviews/<ID>-motivation.md`。记录冻结日期、对照环境、否定条件与实际意义。按[研究目标](goal.md)处理补充证据和补位。
