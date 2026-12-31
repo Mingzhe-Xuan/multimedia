@@ -1,0 +1,21 @@
+# Packetization experiments and upstream checkouts
+/.packetlab/
+/packetization/runs/
+/packetization/cache/
+/packetization/artifacts/
+/packetization/data/
+/packetization/weights/
+/packetization/logs/
+/packetization/results/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+*.pth
+*.pt
+*.pth.tar
+*.ckpt
+*.model
+*.safetensors
+*.log
+slurm-*.out

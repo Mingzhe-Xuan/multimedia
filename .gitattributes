@@ -1,0 +1,3 @@
+/packetization/**/*.sh text eol=lf
+/packetization/**/*.py text eol=lf
+/packetization/**/*.json text eol=lf
