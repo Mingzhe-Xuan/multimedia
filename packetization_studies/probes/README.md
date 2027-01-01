@@ -2,7 +2,11 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport`, `edges`, `pulse` or `decision` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport`, `edges`, `pulse`, `decision`, `twins` or `decision_rev` as the argument.
+
+`decision_rev` performs the prespecified physical mirror of 024 after its main direction passes. It verifies both endpoints and tests the signs of the margin, overall interaction and shared-success contribution. It does not reselect the deployment direction.
+
+`twins` measures 025 on all development anchors. It tests eight group receptions first, adds the complementary phase only if the first opportunity gate holds, then completes all 16 cells only if both phase gates hold. The saved controlled joint masses, interaction diagnostics and branch energies are for mechanism checks only. No future window or held-out input is accessed.
 
 For 024, `decision` expands the actual 62 nonempty D/C0 action prefixes inside each five-frame GRACE window. `indices` maps the 32 complete schedules to the five nodes on their own forward paths. The bound chooses one schedule per window shared by all three repetitions. A separate two-repetition selector scores only the held-out repetition. The four-cell interaction excludes the predecessor's reward and retains the common denominator across strata.
 
