@@ -61,3 +61,7 @@
 - `jobs/prefix-lock-667.json` 与 664 同名锁的 SHA-256 均为 `de093d30b5ff5c980faf3f4d9db0efb1f2afbbde694f3898a12d531bb6192ad2`。
 - `jobs/offline-prefix-667.json` 的 SHA-256 为 `a97a6427ecf175af42c3ab506a724891f434e6ea68fcf8fdfd29839f8e4cda97`。原始 `jobs/offline-prefix-664.json` 为 `370d8bb64c6053cf8586184b604a8197450057b0271ecc2ff7022fe0bb76afb2`。本地位于 `.packetlab/reports/`。
 - 轨迹与训练源均仅限开发集。重抽样为 10,000 次、种子 314159，置乱为 1,000 次、种子 6006，均保留视频的所有窗口、重复与帧的配对。[独立动机审核](../reviews/idea_006-motivation.md)据此停止该项。
+
+### 扩展到两种物理方向的比较
+
+原登记主方向是 C₁。后续同时允许 C₀ 时，直接学习的 C₀ 达标 620/1,125，优于 C₁ 下的最高值 607/1,125。两方向均参评的开发筛查使用 620 作为已知下限，最终按各自范围内实际完整可部署对照重算。逐源和选择序号校验见 [010 的对照检查](../../../../packetization_studies/probes/recover.py)。
