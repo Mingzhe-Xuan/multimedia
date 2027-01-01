@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases` or `spatial` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial` or `recover` as the argument.
+
+`recover` runs the eight fixed 010 B controls over all 1125 paired development frames each. It verifies locked assignments and matches jobs 636, 650, 652, 669 and 671. The ceiling sums one maximum per window over three repeats. Only if that ceiling clears existing deployable results are additional source-held-out fits computed. The supplementary 006 controls include both directions of all eight rules.
 
 `spatial` measures 011 on 225 anchor conditions with the true exterior and patch. Axes of `mse` are source, window, selector (centered motion then raw), repetition, left received, right received. Each selector uses the same non-selected packet labels outside the union and swaps its own selected sites with reserved inactive places. `gain_pp` is the analytically integrated frame effect at these anchors, conditional on the sampled exterior.
 
