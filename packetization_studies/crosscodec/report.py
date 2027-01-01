@@ -110,6 +110,26 @@ def intervals(delta, weights):
     return np.stack([delta.mean(0), *ci], axis=-1)
 
 
+def best_gap(x, weights):
+    """Select by aggregate performance separately in every paired resample."""
+    x = x[..., 2:8, :5]
+    def choose(y):
+        return y[..., 2:, :].max(-2)-y[..., :2, :].max(-2)
+    sample = (weights@x.reshape(len(x), -1)).reshape(len(weights), *x.shape[1:])
+    ci = np.percentile(choose(sample), [2.5, 97.5], axis=0)
+    return np.stack([choose(x.mean(0)), *ci], axis=-1)
+
+
+def subsets(v):
+    labels = v["dataset"]
+    yield "ALL", np.ones(len(labels), bool)
+    keep = np.zeros(len(labels), bool)
+    keep[np.unique(v["pixels"], return_index=True)[1]] = True
+    yield "UNIQUE", keep
+    for label in DATASETS:
+        yield label, labels == label
+
+
 def summarize(data, folder):
     with (folder/"cross-summary.csv").open("w", newline="", encoding="utf8") as tab, \
             (folder/"cross-paired.csv").open("w", newline="", encoding="utf8") as out:
@@ -119,16 +139,20 @@ def summarize(data, folder):
         pairs.writerow(["model", "reference", "dataset", "trace", "a", "b", "metric",
                         "difference", "low", "high"])
         measured = {k: measures(v) for k, v in data.items()}
-        for dataset in ("ALL", *DATASETS):
-            labels = next(iter(data.values()))["dataset"]
-            sel = np.ones(len(labels), bool) if dataset == "ALL" else labels == dataset
+        first = next(iter(data.values()))
+        for dataset, sel in subsets(first):
+            labels = first["dataset"]
             weights = resample(labels[sel])
             for name, v in data.items():
                 clean = (-10*np.log10(v["clean"][sel])).mean()
                 rate = v["rate"][sel].mean()
                 a = v["actions"][sel]
                 x = measured[name][sel]
+                gap = best_gap(x, weights)
                 for i, net in enumerate(CHANNELS):
+                    for k, metric in enumerate(METRICS[:5]):
+                        pairs.writerow([name, "", dataset, net, "024/best", "006/best", metric,
+                                        *gap[i, k]])
                     for j, method in enumerate(NAMES):
                         score.writerow([name, dataset, net, method, *x[:, i, j].mean(0), clean,
                                         rate, (a[:, j] == 1).mean() if j < 8 else ""])
@@ -149,23 +173,67 @@ def summarize(data, folder):
                                                 m, *stats[i, j, k]])
 
 
+def dashboard(folder, data):
+    controls = [(NAMES[a], NAMES[b]) for a, b in PAIRS]
+    controls.insert(1, ("024/best", "006/best"))
+    metrics = METRICS[:5]
+    models = [m for m in ("grace", "gracep", "ssf3", "ssf5", "ssf7", "dcvc") if m in data]
+    values, deltas = {}, {}
+    with (folder/"cross-summary.csv").open(encoding="utf8") as file:
+        for row in csv.DictReader(file):
+            key = ",".join(row[k] for k in ("dataset", "trace", "model", "method"))
+            values[key] = [float(row[k]) for k in metrics]
+    with (folder/"cross-paired.csv").open(encoding="utf8") as file:
+        for row in csv.DictReader(file):
+            if row["reference"] or row["trace"] not in CHANNELS or row["metric"] not in metrics:
+                continue
+            i = controls.index((row["a"], row["b"]))
+            key = ",".join([row["dataset"], row["trace"], row["model"], str(i),
+                            str(metrics.index(row["metric"]))])
+            deltas[key] = [float(row[k]) for k in ("difference", "low", "high")]
+    size = (2+len(DATASETS))*len(CHANNELS)*len(models)
+    require(len(values) == size*len(NAMES) and len(deltas) == size*len(metrics)*len(controls),
+            "incomplete dashboard")
+    payload = json.dumps(dict(models=models, metrics=metrics, methods=NAMES, nets=CHANNELS,
+                              values=values, deltas=deltas, contrasts=controls), allow_nan=False)
+    template = Path(__file__).with_name("dashboard.html").read_text(encoding="utf8")
+    (folder/"cross.html").write_text(template.replace("__RESULTS__", payload), encoding="utf8")
+
+
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("folder", type=Path)
     cli.add_argument("manifest", type=Path, help="SHA256 and archive basename per line")
+    cli.add_argument("--pixels", type=Path)
+    cli.add_argument("--pixel-sha")
     args = cli.parse_args()
     ref, old = external(args.folder/"external-756.tar.gz", REFERENCE, LOCK)
     values = {}
+    evidence = None
+    if args.pixels:
+        raw = args.pixels.read_bytes()
+        require(hashlib.sha256(raw).hexdigest() == args.pixel_sha, "pixel proof")
+        evidence = json.loads(raw)["rows"]
+        require(len(evidence) == 121 and all(0 <= r["err"] <= np.finfo(np.float32).eps
+                                            for r in evidence), "normalization")
+        print("maximum input difference", max(r["err"] for r in evidence))
     for line in args.manifest.read_text().splitlines():
         sha, path = line.split()
         name, v = load(args.folder/path, sha, ref, old)
         require(name not in values, "repeated codec")
+        if evidence:
+            route = "cpu" if name.startswith("grace") else "gpu"
+            require(sorted(r["sha"] for r in evidence[:25]) == list(v["train"]), "pixel dev")
+            for k, label in (("sha", "sha"), ("pixels", route)):
+                require(list(v[k]) == [r[label] for r in evidence[25:]], "pixel evidence "+k)
+            v["pixels"] = np.array([r["rgb"] for r in evidence[25:]])
         if values:
             for key in ("pixels", "train", "events"):
                 require(np.array_equal(v[key], next(iter(values.values()))[key]), key)
         values[name] = v
         print(name, "max clean error", v["diff"].max(), "unique pixels", len(set(v["pixels"])))
     summarize(values, args.folder)
+    dashboard(args.folder, values)
 
 
 if __name__ == "__main__":

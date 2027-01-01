@@ -20,6 +20,12 @@ if [[ "$1" == dcvc ]]; then
 fi
 python -m pip freeze --all | LC_ALL=C sort | cmp - "$PACKET_ROOT/env.freeze"
 python -m pytest -q packetization_studies/crosscodec --tb=short
+if [[ "$1" == pixels ]]; then
+    python -u -m packetization_studies.crosscodec.pixels
+    cd "$PACKET_ROOT/reports"
+    sha256sum "pixels-$SLURM_JOB_ID.json"
+    exit 0
+fi
 cc -std=c11 -fPIC -O2 -Wall -Wextra -Werror -shared -DX265_CPUS=4 \
     packetization/slurm/x265_cpus.c -o "$work/x265_cpus.so" -ldl
 LD_PRELOAD="$work/x265_cpus.so${LD_PRELOAD:+:$LD_PRELOAD}" \

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨模型分包复验 · 006 与 024</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#132e3b;font:15px/1.65 system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:4vh 4vw}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(25px,3vw,38px);letter-spacing:-.04em}h2{font-size:19px}
+section{background:white;border:1px solid #dbe4e6;border-radius:14px;padding:20px;margin:20px 0}
+nav{display:flex;flex-wrap:wrap;gap:16px}label,footer,p{color:#506772}select{display:block;border:1px solid #b1c6c9;padding:8px 12px;background:white;color:#142e3a;border-radius:6px;font:inherit;min-width:150px}
+.wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 12px;text-align:right;border-bottom:1px solid #e8eeee}
+th{color:#445e68}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:white}
+small{font-size:13px;color:#437177}strong{color:#006657}
+.plus,.minus{font-weight:600}.plus{color:#006657;background:#d4f4e9}.minus{color:#9d4315;background:#fbe9dc}
+.hi{background:#d4f4e9;color:#006657;font-weight:750}footer{font-size:14px}
+</style>
+<main>
+<small>视频传输实验　/　分包策略 006 · 024</small>
+<h1>换模型后，哪种分包策略更好？</h1>
+<p>每段视频采用 5 条重复轨迹，每条评价 15 个 P 帧。跨模型使用相同画面和数据包收失序列。</p>
+<nav>
+<label>视频范围<select id="pool"></select></label>
+<label>指标<select id="metric"></select></label>
+<label>网络条件<select id="trace"></select></label>
+<label>对照方式<select id="mode"><option value="value">原始数值</option><option value="diff">相对 D 的差值</option></select></label>
+</nav>
+<section><h2>模型内的策略排名</h2>
+<p id="note"></p>
+<div class="wrap"><table id="scores"></table></div></section>
+<section><h2>不同丢包轨迹下的配对差值</h2>
+<label>比较<select id="contrast"></select></label>
+<p>每格为前者减后者及 95% 区间。绿色表示区间全为正，橙色表示全为负。按数据集分层，以整段视频为单位重采样一万次。</p>
+<div class="wrap"><table id="paired"></table></div></section>
+<footer>
+<p>D 为随机分散。C0 将能量最高的约十分之一通道集中到一包。006 每五帧选一次，024 逐帧选择。best 在每次重采样中按各组均值重新选取最高项，不能作为在线策略。各区间均未作多重比较校正。</p>
+<p>达标指 MSE 不超过该模型无丢包时同帧的两倍。尾部 PSNR 取每段视频 75 帧次中最低 4 项的均值。颜色只在同一模型内比较。模型码率和刷新机制不同，这里模拟逻辑符号擦除。</p>
+</footer></main>
+<script>
+const {models,metrics,methods,nets,values,deltas,contrasts}=__RESULTS__;
+const $=id=>document.getElementById(id);
+const titles={grace:"GRACE",gracep:"GRACE-P",ssf3:"SSF Q3",ssf5:"SSF Q5",ssf7:"SSF Q7",dcvc:"DCVC-DC"};
+const labels={iid10:"IID 10%",iid20:"IID 20%",iid30:"IID 30%",matched2:"短突发",matched8:"长突发",EP6:"EP6"};
+const add=(id,opts)=>Object.entries(opts).forEach(([k,v])=>$(id).add(new Option(v,k)));
+add('pool',{ALL:"全部 96 段",UNIQUE:"去重 91 段","Video-MME":"Video-MME",LongVideoBench:"LongVideoBench",StreamingBench:"StreamingBench"});
+add('metric',{psnr:"PSNR（dB）",ssim:"SSIM",pass_pct:"达标率（%）",worst5:"尾部 PSNR（dB）",psnr30_pct:"PSNR ≥ 30 dB（%）"});
+add('trace',labels);$('trace').value='iid30';
+add('contrast',Object.fromEntries(contrasts.map((v,i)=>[i,v.join(' − ')])));
+const head='<tr><th>分包策略</th>'+models.map(m=>'<th>'+titles[m]+'</th>').join('')+'</tr>';
+function draw(){
+ const dataset=$('pool').value,net=$('trace').value,key=$('metric').value,relative=$('mode').value==='diff';
+ const metric=metrics.indexOf(key),i=+$('contrast').value;
+ const fmt=(x,sign=false)=> (x>0 && sign?'+':'')+x.toFixed(key==='ssim'?5:2);
+ const cols=models.map(m=>methods.map(a=>values[[dataset,net,m,a]][metric]));
+ $('note').textContent='每列浅绿色为该模型最高均值。'+(relative?'相对 D 的差值，百分比指标用百分点表示。':'指标越高越好。');
+ $('scores').innerHTML=head+methods.map((a,j)=>'<tr><td>'+a+'</td>'+cols.map(col=>{
+   const top=col[j]===Math.max(...col);
+   return '<td class="'+(top?'hi':'')+'">'+fmt(col[j]-(relative?col[0]:0),relative)+'</td>'
+ }).join('')+'</tr>').join('');
+ $('paired').innerHTML=head.replace('分包策略','网络条件')+Object.keys(labels).map(t=>'<tr><td>'+labels[t]+'</td>'+models.map(m=>{
+  const [v,l,h]=deltas[[dataset,t,m,i,metric]];
+  return '<td class="'+(l>0?'plus':h<0?'minus':'')+'">'+fmt(v,true)+'<br><small>['+fmt(l,true)+', '+fmt(h,true)+']</small></td>'
+ }).join('')+'</tr>').join('');
+}
+document.querySelectorAll('select').forEach(c=>c.onchange=draw);draw();
+</script>
+</html>

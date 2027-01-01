@@ -13,7 +13,17 @@ from . import WEIGHTS, concentrated, layouts
 from .__main__ import replay
 from .adapters import SSF
 from .dcvc import INTRA, restore
-from .report import intervals, measures, resample
+from .report import best_gap, intervals, measures, resample, subsets
+from .pixels import verify
+
+
+def test_pixels():
+    rgb = np.arange(256, dtype=np.uint8)
+    x = rgb.astype(np.float32)/255
+    assert verify(rgb, x, rgb*np.float32(1/255)) <= np.finfo(np.float32).eps
+    for altered in (x+1e-5, x+1/255):
+        with pytest.raises(ValueError):
+            verify(rgb, x, altered)
 
 
 def test_weight_pins():
@@ -33,6 +43,17 @@ def test_summary():
     w = resample(np.array(["a", "a", "b", "b"]), 100)
     np.testing.assert_allclose(w[:, :2].sum(1), .5)
     np.testing.assert_allclose(intervals(np.array([[1], [1], [-1], [-1]]), w), 0)
+
+
+def test_best_reselects_and_dedup_keeps_first():
+    x = np.zeros((2, 1, 11, 6))
+    x[:, :, 2:4] = .6
+    x[0, :, 4] = 1
+    x[1, :, 5] = 1
+    result = best_gap(x, np.eye(2))
+    np.testing.assert_allclose(result[0, 0], [-.1, .4, .4])
+    v = dict(dataset=np.array(["a", "a", "b"]), pixels=["x", "y", "x"])
+    assert dict(subsets(v))["UNIQUE"].tolist() == [True, True, False]
 
 
 def test_dcvc_spatial_prior():

@@ -26,3 +26,9 @@ sha256sum 格式清单（每行哈希和文件名），运行
 外部轨迹、动作前缀及全收误差，生成 cross-summary.csv 和 cross-paired.csv。
 worst5 是逐视频 75 帧次中最低 4 项 PSNR 的均值。差值为 a 减 b，有 reference 时再减参考模型下的同项差值。
 matched8-iid30 行为长突发对差值的影响。区间按数据集分层、整视频配对重采样一万次。
+UNIQUE 按 P 帧像素摘要保留首次出现的 91 段。best 对两组候选分别在每次重采样中重新选优。
+输出目录下的 cross.html 可离线切换条件和指标，使用的数值直接来自两份 CSV。
+
+两种加载路径的归一化分别在 CPU 和 CUDA 进行。使用 `run.sh pixels` 的 Slurm 任务从原始视频
+重新验证 121 段的 RGB、浮点误差和 770、772 的 P 帧浮点摘要。跨路径复核时给 report 追加
+`--pixels 文件路径 --pixel-sha 哈希`，逐模型检查各自的浮点摘要，再用原始 RGB 摘要配对。
