@@ -23,8 +23,10 @@ P2 与 P3 已通过，2027-01-01 开放登记。首轮视角不占用 Idea ID。
 | idea_013 | C4 运动解码的方向支撑 | 固定逐点标签和各运动通道配额，按冻结合成器的二维位移响应调整连续擦除后能共同存活的通道 | 原生 EP6，连续与间隔擦除、同能量和同槽布局、两端和分区选择 | [PASS](reviews/idea_013-novelty.md) | [REJECT](reviews/idea_013-motivation.md) | [预登记](proposals/idea_013.md) · [677](experiments/idea_013.md) | 端点偏差升 3.46%，75 个锚点均与原始能量同选 |
 | idea_014 | D4 低时间活动和误差抵消 | 运动补偿和校正残差损伤若反向，保留同一空间位置的双支联合收失可能胜过错位擦除 | IID30 按 P3 时间活动低半源，另半及 IID10 对照。固定相位、能量和同特征达标拟合 | [PASS](reviews/idea_014-novelty.md) | [REJECT](reviews/idea_014-motivation.md) | [预登记](proposals/idea_014.md) · [679](experiments/idea_014.md) | 低组 109/216 内积为负，无一次胜较好单失，合计 −0.583 pp |
 | idea_015 | B4 突发时的同通道邻居 | 每个运动通道六等份，固定承载和每份损失边际，利用时间相关让同一奇偶子格有更高概率完整送达 | 原生 EP5，稳态与 IID20，比较交叉位置、打散、网格、两端切换 | [PASS](reviews/idea_015-novelty.md) | [REJECT](reviews/idea_015-motivation.md) | [预登记](proposals/idea_015.md) · [678](experiments/idea_015.md) | 75 个起点同半三失平均 MSE 都较低，仅 8 个达标有差。稳态 +0.849 pp 未到 1.50 |
-| idea_016 | A4 两支擦除的方差 | 同一外围下分别操纵两支集中或均摊，检验损伤尾部及后继效应能否指导逐帧重选 | IID20 全源，IID10/30 及 EP5 机制对照。含 010 U、固定四臂与直接选择 | 待审 | 未进入 | [预登记](proposals/idea_016.md)，独审中 | — |
-| idea_017 | C5 运动解码共同偏差 | 互补运动布局分别单收时平均位移偏差和分歧可分开检验，评估合成非线性是否能解释差异 | 原生 EP6 全源，稳态与 IID30 对照，纳入 009 与固定、同特征选择 | 待审 | 未进入 | [预登记](proposals/idea_017.md)，独审中 | — |
+| idea_016 | A4 两支擦除的方差 | 同一外围下分别操纵两支集中或均摊，检验损伤尾部及后继效应能否指导逐帧重选 | IID20 全源，IID10/30 及 EP5 机制对照。含 010 U、固定四臂与直接选择 | [PASS](reviews/idea_016-novelty.md) | 680 已过首筛，待复核 | [预登记](proposals/idea_016.md) | — |
+| idea_017 | C5 运动解码共同偏差 | 互补运动布局分别单收时平均位移偏差和分歧可分开检验，评估合成非线性是否能解释差异 | 原生 EP6 全源，稳态与 IID30 对照，纳入 009 与固定、同特征选择 | [PASS](reviews/idea_017-novelty.md) | 681 机会核查 | [预登记](proposals/idea_017.md) | — |
+| idea_018 | B5 刷新区 P 分支替代 | 刷新信息与同一区域 P 数据能否互补，控制第十一位与边缘槽相关，检验交换两区域的作用 | EP6 低时间活动源，反向、棋盘、错位、切断刷新相关性与两端选择 | [PASS](reviews/idea_018-novelty.md) | 测量刷新关联 | [预登记](proposals/idea_018.md) | — |
+| idea_019 | D5 相邻校正残差 | 只用上一帧已发头的分区符号，检验连续校正叠加或抵消能否指导当前残差集中程度 | IID30 低时间活动，保持运动掩码。反向、错位、全聚全散、同信息拟合 | [PASS](reviews/idea_019-novelty.md) | 准备符号诊断 | [预登记](proposals/idea_019.md) | — |
 
 提案写入 `proposals/<ID>.md`，两项审核分别写入 `reviews/<ID>-novelty.md` 和 `reviews/<ID>-motivation.md`。记录冻结日期、对照环境、否定条件与实际意义。按[研究目标](goal.md)处理补充证据和补位。
 
