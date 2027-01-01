@@ -30,7 +30,10 @@ def test_paired():
     assert all(d % 128 == 0 for d in TRAIN+TEST)
     train = [torch.zeros(7, 3, 256, 448, dtype=torch.uint8)]*(BATCH+4)
     a, b = [batch(train, 9, 22, device="cpu") for _ in range(2)]
-    assert tuple(a[0].shape[-2:]) == TRAIN
+    assert a[0].shape == (BATCH, 3, 3, *TRAIN)
+    choices = a[-1][:5*BATCH].reshape(-1, 5)
+    assert len(set(choices[:, 0])) == BATCH and set(choices[:, 1]) == set(range(5))
+    assert np.array_equal(a[-1][5*BATCH:-1].reshape(2, BATCH, 10), a[1].numpy())
     assert np.array_equal(a[-1], b[-1])
     assert not np.array_equal(a[-1], batch(train, 10, 22, device="cpu")[-1])
     x, y, z = traces("b"*64)
