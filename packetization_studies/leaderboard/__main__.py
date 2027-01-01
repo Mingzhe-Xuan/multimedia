@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from .activation import extend
+from .activity import AREA_FILE, high_activity
 from .schedules import schedules
 from .policies import decisions
 from .data import CHANNELS, NAMES, branches, breadth, check, panels, primary, read
@@ -89,6 +90,8 @@ def tag(name):
         return "006 预登记" if name == "006/prefix·C1" else "006 对照"
     if name.startswith("009/"):
         return "009 预登记" if name == "009/adaptive" else "009 对照"
+    if name.startswith("027/"):
+        return "027 预登记" if name == "027/area" else "027 对照"
     if name.startswith("024/"):
         if name == "024/joint·C0":
             return "024 预登记"
@@ -132,6 +135,7 @@ def section(root):
             extend(root, v, clean, arms, ssim)
             decisions(root, trees, clean, arms, ssim)
         results[c] = (clean, arms, ssim)
+    high = high_activity(v, results["iid30"], read(root, AREA_FILE), read(root, "decision-706/controls.npz"))
     b1 = read(root, "branches-696/controls.npz")
     results["iid20"] = branches(v, b1)
     subset = breadth(v, read(root, "breadth-659/controls.npz"), results["EP6"][1])
@@ -179,6 +183,12 @@ def section(root):
         "主法与去准入动作全同，U 替换改变了部分像素，达标总数不变。",
         table(["消融", "达标数", "MSE ×10³", "PSNR", "P05", "方差", "SSIM"], ablation, text=1),
         *(detail(channel, *results[channel]) for channel in ("iid30", "EP6", "iid10")),
+        "## GRACE 开发集 · 027 高时间活动组",
+        "[027](proposals/idea_027.md) 按源视频时间活动排序，选定高组 13 源。每项 585 帧。"
+        "以下 9 个新布局与 161 个已有布局使用同一组视频、轨迹与干净参考。旧方法直接抽取原留出结果，未在高组重拟合。"
+        "area 为主法，endpoint、energy、gradient 分别衡量位移、能量和一阶差分。"
+        "zero 为零旋转，plus1、plus2 对主法做全局重标，const1、const2 固定重标。仅计真实轨迹。",
+        detail("IID30 · 高时间活动组", *high),
         "## GRACE 开发集 · 005 校准外子集",
         "[005](experiments/idea_005.md)只在去掉五个制表源后运行六个固定对照。"
         "下表统一为其余 20 源，每项 900 帧。其余方法从同一 EP6 面板抽取对应源的留出结果，"

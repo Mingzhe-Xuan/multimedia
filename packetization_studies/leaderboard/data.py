@@ -9,6 +9,7 @@ from packetization_studies.offline.prefix_fit import RULES
 
 CHANNELS = ("iid10", "iid20", "iid30", "EP1", "EP2", "EP3", "EP4", "EP5", "EP6")
 PINS = {
+    "area-731/controls.npz": "8bb04d2d93fa892031cba13bd227f6091fc75d2a1d71133bd62e5ac1c7f80963",
     "offline-switch-712.json": "e1b6e498630d47cb1ca323d53b76374c6d9a79e34a4921be38807eef611ae26c",
     "offline-switch-712.npz": "667ddd6b23e00e61889ea89c8ce1daab0221c58ca2cc4c9e93b6d634bc9d1474",
     "decision_rev-708/controls.npz": "7535e79187730bf97b8fd3e6ac018c1abab29c1fa7baf7e15787eb4c6c81d092",
