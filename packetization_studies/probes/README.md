@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase` or `complement` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement` or `variance` as the argument.
+
+`variance` measures 016's two branch switches and the original 010-U with a different outer layout on the same IID20 events. The two focal states are diagnostic interventions. Each successor is delivered intact and starts from its own preceding reconstruction. Archive order is source, anchor, repeat, focal reception, layout D/M/R/C/U, current or successor.
 
 `complement` runs 017's three fixed two-packet motion layouts, with native EP6 and a separate recursive reference per choice and repetition. It verifies the 674 decision file and reuses the 670 endpoints. Bounds are the maximum total score, the mean fixed-phase gap times three, and the tighter gap to the strongest single phase with identical activation.
 
