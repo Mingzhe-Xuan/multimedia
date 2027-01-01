@@ -5,7 +5,9 @@ LAYOUTS = ("random", "concentration", "ranked", "multi3")
 STEPS = (0, 32, 128, 256, 512)
 SEEDS = (2027, 2028, 2029)
 CHANNELS = ("iid30", "iid10", "long30")
-BATCH = 8
+BATCH = 16
+ARMS = LAYOUTS + ("clean",)
+PLAN = dict(batch=BATCH, lr=1e-4, decay_after=384, decay=.1, alpha=1/128, frames=2)
 REPS = 3
 
 

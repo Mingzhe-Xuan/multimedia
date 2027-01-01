@@ -15,7 +15,8 @@ cd "$work"
 source packetization/slurm/env.sh
 python -m pip freeze --all | LC_ALL=C sort | cmp - "$PACKET_ROOT/env.freeze"
 python -m pytest -q packetization_studies/robust --tb=short
-python -u -m packetization_studies.robust "$1"
+python -u -m packetization_studies.robust "$@"
+if [[ "${2:-}" == probe ]]; then exit 0; fi
 cd "$PACKET_ROOT/reports"
 tar czf "robust-$SLURM_JOB_ID.tar.gz" "robust-$SLURM_JOB_ID"
 sha256sum "robust-$SLURM_JOB_ID.tar.gz"

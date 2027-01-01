@@ -11,7 +11,7 @@ import torch
 from packetization.configs import root
 from packetization.datasets import digest
 from packetization_studies.audit import require
-from . import BATCH, CHANNELS, LAYOUTS, REPS, SEEDS, STEPS, assignments
+from . import ARMS, PLAN, BATCH, CHANNELS, LAYOUTS, REPS, SEEDS, STEPS, assignments
 from .data import TRAIN, TEST, batch, load
 from .models import Flow, GraceP, parameters
 
@@ -26,13 +26,13 @@ def train_step(codec, arm, frames, keep, salt):
     for t in range(2):
         x = frames[:, t+1]
         q, mu, clean, rate = codec.encode(x, clean)
-        ids = assignments(q, salt+t)[:, arm]
+        ids = assignments(q, salt+t)[:, arm % len(LAYOUTS)]
         mask = keep[t].gather(1, ids).view_as(q)
         rx = codec.decode(q*mask, mu, rx)
         total.append(torch.stack([mse(x, rx), mse(x, clean), rate]))
         clean, rx = clean.detach(), rx.detach()
     stats = torch.stack(total).mean((0, 2))
-    loss = .75*stats[0]+.25*stats[1]+stats[2]/2048
+    loss = stats[0]+PLAN['alpha']*stats[2]
     return loss, stats.detach()
 
 
@@ -90,8 +90,10 @@ def run(codec, pretrained, arm, seed, train, test, events, checkpoints, out):
     codec.net.load_state_dict(pretrained)
     torch.manual_seed(seed)
     params = parameters(codec)
-    optimizer = torch.optim.Adam(params, lr=2e-5)
+    optimizer = torch.optim.Adam(params, lr=PLAN['lr'])
     history = []
+    counts = np.zeros(7, dtype=np.int64)
+    torch.cuda.reset_peak_memory_stats()
     schedule = hashlib.sha256()
     elapsed = 0.
     for step in range(1, STEPS[-1]+1):
@@ -100,6 +102,14 @@ def run(codec, pretrained, arm, seed, train, test, events, checkpoints, out):
             start = time.monotonic()
         frames, keep, salt, record = batch(train, seed, step)
         schedule.update(record.tobytes())
+        if ARMS[arm] == "clean":
+            keep = torch.ones_like(keep)
+            counts[0] += BATCH*2
+        else:
+            drops = 10-record[BATCH*5:-1].reshape(-1, 10).sum(1)
+            counts += np.bincount(drops, minlength=7)
+        if step == PLAN["decay_after"]+1:
+            optimizer.param_groups[0]["lr"] *= PLAN["decay"]
         optimizer.zero_grad(set_to_none=True)
         loss, stats = train_step(codec, arm, frames, keep, salt)
         loss.backward()
@@ -123,7 +133,8 @@ def run(codec, pretrained, arm, seed, train, test, events, checkpoints, out):
         print("TRAIN", tag, round(elapsed, 2), "seconds", "full", err)
         row = evaluate(codec, test, events, step == STEPS[-1])
         np.savez_compressed(out/(tag+".npz"), **row, schedule=schedule.hexdigest(),
-                            seconds=elapsed, checkpoint=digest(file), diff=err,
+                            seconds=elapsed, counts=counts, peak=torch.cuda.max_memory_allocated(),
+                            checkpoint=digest(file), diff=err,
                             changed=list(changes.values()), history=torch.stack(history).cpu().numpy())
         print("SCORED", tag)
 
@@ -150,21 +161,28 @@ def main():
     loss, _ = train_step(codec, 2, fake, torch.rand(2, BATCH, 10, device="cuda") > .3, 42)
     loss.backward()
     require(all(p.grad is not None for p in params), "gradients")
+    if sys.argv[2:] == ["probe"]:
+        torch.optim.Adam(params, lr=PLAN["lr"]).step()
+        torch.cuda.synchronize()
+        print("PROBE", name, BATCH, "allocated_GiB", torch.cuda.max_memory_allocated()/2**30,
+              "reserved_GiB", torch.cuda.max_memory_reserved()/2**30,
+              "total_GiB", torch.cuda.get_device_properties(0).total_memory/2**30)
+        return
     codec.net.zero_grad(set_to_none=True)
     codec.net.load_state_dict(init)
     print("SMOKE", name, float(loss.detach()), sum(p.numel() for p in params))
     train, test, ev, records, sources = load(root())
     events = torch.tensor(ev, device="cuda")
     config = dict(job=job, rev=os.environ["PACKET_REV"], codec=name, layouts=LAYOUTS,
-                  steps=STEPS, seeds=SEEDS, channels=CHANNELS, samples=records, train=sources,
+                  arms=ARMS, plan=PLAN, steps=STEPS, seeds=SEEDS, channels=CHANNELS, samples=records, train=sources,
                   blocks=codec.blocks, parameters=sum(p.numel() for p in params))
     (out/"lock.json").write_text(json.dumps(config))
     baseline = evaluate(codec, test, events, True)
     np.savez_compressed(out/"baseline.npz", **baseline, events=ev, diff=check(codec, test))
     print("BASELINE", name)
     for j, seed in enumerate(SEEDS):
-        for i in range(len(LAYOUTS)):
-            run(codec, init, (i+j) % 4, seed, train, test, events, ckpt, out)
+        for i in range(len(ARMS)):
+            run(codec, init, (i+j) % len(ARMS), seed, train, test, events, ckpt, out)
     print("COMPLETE", job)
 
 

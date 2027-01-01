@@ -1,6 +1,9 @@
 """Freeze training crops, loss draws and test clips independently of each model."""
 import hashlib
 import json
+import io
+
+from PIL import Image
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +14,7 @@ from packetization_studies.audit import require
 from packetization_studies.crosscodec.adapters import inputs
 from packetization_studies.external import burst, events
 from packetization_studies.external.report import LOCK
-from packetization_studies.probes import source_list
+from .vimeo import read_clip, selection, COUNT
 from . import BATCH, REPS
 
 TRAIN = (128, 256)
@@ -36,16 +39,23 @@ def images(frames):
 
 
 def load(root):
-    dev = source_list(root)
+    folder = root/"inputs/vimeo90k/sept"
+    dev = selection((folder/"vimeo.lists").read_bytes())
     base = root/"reports/external-756"
     require(digest(base/"lock.json") == LOCK, "manifest")
     names = json.loads((base/"lock.json").read_text())["names"]
     seen = set()
     train, test, records, ev = [], [], [], []
-    for p, sha in dev:
-        require(digest(p) == sha and sha not in seen, "train")
+    sources = []
+    for i, key in enumerate(dev):
+        buf = (folder/f"{i:04d}.chunk").read_bytes()
+        sha = hashlib.sha256(buf).hexdigest()
+        require(sha not in seen, "duplicate")
         seen.add(sha)
-        train.append(images(inputs(p)))
+        frames = [Image.open(io.BytesIO(frame)) for frame in read_clip(buf, key)]
+        require(all(im.size == (448, 256) and im.mode == "RGB" for im in frames), "Vimeo")
+        train.append(images(frames))
+        sources.append((key, sha))
     print("TRAIN SOURCES", len(train))
     for i, (dataset, sample) in enumerate(names):
         with np.load(base/f"{i:03d}.npz") as data:
@@ -66,8 +76,13 @@ def load(root):
         ev.append(traces(sha))
         if i % 16 == 15:
             print("TEST SOURCES", i+1)
-    require(len(train) == 25 and len(test) == 96, "sources")
-    return train, torch.stack(test).cuda().float()/255, np.stack(ev), records, [sha for _, sha in dev]
+    require(len(train) == COUNT and len(test) == 96, "sources")
+    return train, torch.stack(test).cuda().float()/255, np.stack(ev), records, sources
+
+
+def delivery(rng, batch_size):
+    lost = np.maximum(0, rng.integers(30, size=(2, batch_size))-23)
+    return rng.random((2, batch_size, 10)).argsort(2) >= lost[..., None]
 
 
 def batch(train, seed, step, device="cuda"):
@@ -82,7 +97,7 @@ def batch(train, seed, step, device="cuda"):
         patch = seq[t:t+3, :, y:y+TRAIN[0], x:x+TRAIN[1]]
         clips.append(patch.flip(3) if flip else patch)
         rec.append([idx, t, y, x, flip])
-    keep = rng.random((2, BATCH, 10)) >= .3
+    keep = delivery(rng, BATCH)
     salt = int(rng.integers(2**31))
     return (torch.stack(clips).to(device).float()/255, torch.tensor(keep, device=device),
             salt, np.r_[np.ravel(rec), keep.ravel(), salt].astype(np.int64))

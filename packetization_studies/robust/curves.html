@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抗丢包训练 · 学习曲线与交叉测试</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#123044;font:15px/1.6 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:30px 3%}
+h1{font-size:clamp(22px,3vw,35px);margin:0 0 8px}h2{font-size:19px;margin:0 0 8px}small,footer,p,label{color:#4c6473}p{margin:0 0 12px}
+nav,.cols{display:flex;gap:15px;flex-wrap:wrap}select{display:block;background:white;border:1px solid #baccd1;color:#123044;border-radius:5px;padding:7px;font:inherit}
+section{background:white;border:1px solid #dbe4e6;border-radius:12px;padding:18px;margin:18px 0;overflow:auto}
+.cols article{flex:1;min-width:min(390px,100%)}table{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;width:100%;border-collapse:collapse}
+td,th{padding:7px;text-align:right;border-bottom:1px solid #e2e9ed}td:first-child,th:first-child{text-align:left}th{font-weight:500;color:#476676}
+.win{background:#d3eee5;color:#01513a;font-weight:bold}svg{width:100%;display:block}footer{font-size:14px}b{margin-right:18px}
+</style><main><small>Vimeo-90K 七帧版微调　/　96 段外部视频　/　3 个训练种子　/　每种布局 512 步</small>
+<h1>抗丢包训练的学习速度与最终画质</h1>
+<nav>
+<label>模型<select id="model"><option value="gracep">GRACE-P</option><option value="ssf5">SSF2020 Q5</option></select></label>
+<label>训练种子<select id="seed"><option value="all">三次均值</option><option>2027</option><option>2028</option><option>2029</option></select></label>
+<label>学习曲线的测试布局<select id="layout"><option value="uniform">四种等权</option><option value="own">与训练相同</option><option value="random">随机</option><option value="concentration">单包集中</option><option value="ranked">分级集中</option><option value="multi3">多包集中</option></select></label>
+</nav>
+<section><h2>IID30 学习曲线</h2><p id="legend"></p>
+<div class="cols"><article id="gain"></article><article id="raw"></article></div>
+<div id="details"></div></section>
+<section><h2>512 步交叉测试</h2>
+<p>每行用同一套训练权重，每列固定一种测试布局。浅绿色标出每列四组训练结果中的最佳均值。</p>
+<nav><label>网络<select id="trace"><option value="iid30">IID30</option><option value="iid10">IID10</option><option value="long30">等损失长突发</option></select></label>
+<label>指标<select id="metric"><option value="psnr">PSNR · dB</option><option value="gain">PSNR 增益 · dB</option><option value="ssim">SSIM</option><option value="mse">MSE × 1000</option><option value="tail">最差帧 PSNR · dB</option><option value="pass_pct">达标率 · %</option><option value="drop_db">相对全收损失 · dB</option></select></label></nav>
+<div id="matrix"></div></section>
+<footer>随机打散所有元素。单包集中和多包集中把能量最高的约 10% 通道分别放到 1 包和 3 包。分级集中按能量排序后分成十级。每段测试 5 个 P 帧、3 条轨迹，最差帧取每段 15 帧次最低 PSNR。达标要求 MSE 不超过全收时的两倍。估算码率不含分包信令。训练秒数排除评估与检查点保存。</footer></main>
+<script>
+const rows=__ROWS__;
+const keys=['random','concentration','ranked','multi3'], names=['随机','单包集中','分级集中','多包集中','全收微调'];
+const arms=[...keys,'clean'];
+const colors=['#135dcc','#c25119','#8b42ae','#007460','#62696f'], steps=[0,32,128,256,512];
+const $=id=>document.getElementById(id);
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const table=(head,body)=>'<table><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr>'+body.map(r=>'<tr>'+r.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</table>';
+function plot(target,series,title){
+ const z=series.flat(),min=Math.min(...z),max=Math.max(...z),pad=Math.max(.02,(max-min)*.12);
+ const low=min-pad,high=max+pad,X=t=>55+t*420/512,Y=v=>238-(v-low)*190/(high-low);
+ let s='<svg viewBox="0 0 510 280" font-size="13" fill="#466173"><text x="55" y="21">'+title+'</text>';
+ for(let j=0;j<=4;j++){
+   let v=low+j*(high-low)/4,y=Y(v);
+   s+='<path stroke="#d7e3e7" d="M55 '+y+' H475"/><text x="48" y="'+(y+4)+'" text-anchor="end">'+v.toFixed(2)+'</text>';
+ }
+ for(let t of steps)s+='<text text-anchor="middle" x="'+X(t)+'" y="260">'+t+'</text>';
+ series.forEach((values,k)=>{
+   s+='<polyline fill="none" stroke-width="2.6" stroke="'+colors[k]+'" points="'+values.map((v,j)=>X(steps[j])+','+Y(v)).join(' ')+'"/>';
+   values.forEach((v,j)=>s+='<circle cx="'+X(steps[j])+'" cy="'+Y(v)+'" r="4" fill="'+colors[k]+'"><title>'+names[k]+' · '+steps[j]+' 步 · '+v.toFixed(4)+'</title></circle>');
+ });
+ $(target).innerHTML=s+'</svg>';
+}
+function draw(){
+ const r=rows.filter(x=>x.codec===$('model').value && ($('seed').value==='all'||x.seed===$('seed').value));
+ function val(a,t,b,k,net='iid30'){
+   return mean(r.filter(x=>x.train===a&&+x.step===t&&x.trace===net&&(b==='uniform'||x.test===(b==='own'?a:b))).map(x=>+x[k]));
+ }
+ const view=$('layout').value,visible=view==='own'?keys:arms,raw=visible.map(a=>steps.map(t=>val(a,t,view,'psnr'))),gain=raw.map(row=>row.map(x=>x-row[0]));
+ $('legend').innerHTML=names.slice(0,visible.length).map((s,i)=>'<b style="color:'+colors[i]+'">● '+s+'</b>').join('');
+ plot('gain',gain,'相对第 0 步的 PSNR 增益（dB）');plot('raw',raw,'实际 PSNR（dB）');
+ $('details').innerHTML=table(['训练布局',...steps.map(t=>t+' 步'),'全收 dB','估计 bpp','训练秒'],visible.map((a,i)=>[names[i],...raw[i].map(v=>v.toFixed(3)),...['clean_psnr','bpp','seconds'].map(k=>val(a,512,view,k).toFixed(3))]));
+ const net=$('trace').value,k=$('metric').value;
+ const mat=[0,1,2,3,4,5].map((i)=>[...keys,'uniform'].map(b=>{
+  const a=arms[Math.max(0,i-1)],t=i?512:0;
+  return k==='gain'?val(a,t,b,'psnr',net)-val(a,0,b,'psnr',net):val(a,t,b,k,net)*(k==='mse'?1000:1);
+ }));
+ $('matrix').innerHTML=table(['训练 ↓ ／ 测试 →',...names.slice(0,4),'等权均值'],mat.map((row,i)=>[i?names[i-1]:'未训练',...row.map((x,j)=>{
+  const best=(['mse','drop_db'].includes(k)?Math.min:Math.max)(...mat.slice(1).map(z=>z[j]));
+  return (i&&x===best?'<span class="win">':'<span>')+x.toFixed(k==='ssim'?5:3)+'</span>';
+ })]));
+}
+document.querySelectorAll('select').forEach(e=>e.onchange=draw);draw();
+</script></html>
