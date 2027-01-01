@@ -8,7 +8,7 @@
 | GRACE 开发集 IID20 | 016 main 776 / 1,125 | calibrated_D·C0 844 / 1,125 | −6.044 pp | [实际前缀](experiments/idea_016.md)，源配对 95% 区间 [−10.311, −2.756] |
 | GRACE 开发集 IID30 | 024 joint·C0 631 / 1,125 | 024 nohistory·C0 660 / 1,125 | −2.578 pp | [完整回放](experiments/idea_024.md)，源配对 95% 区间 [−4.978, −1.244] |
 | GRACE 开发集 IID30 | 006 prefix·C1 598 / 1,125 | 024 nohistory·C0 660 / 1,125 | −5.511 pp | [原实验](experiments/idea_006.md)时最强为 620 帧，现按完整对照重算 |
-| GRACE 高时间活动组 IID30 | 027 area 195 / 585 | 024 nohistory·C0 270 / 585 | −12.821 pp | [高活动组](proposals/idea_027.md)，源配对 95% 区间 [−21.538, −8.034] |
+| GRACE 高时间活动组 IID30 | 027 area 195 / 585 | 024 nohistory·C0 270 / 585 | −12.821 pp | [高活动组](experiments/idea_027.md)，源配对 95% 区间 [−21.538, −8.034] |
 | GRACE 开发集 EP6 | 009 adaptive 506 / 1,125 | prefix 515 / 1,125 | −0.800 pp | [完整回放](experiments/idea_009.md)，按原登记止损 |
 
 上表是开发期可配对的比较。只有共同运行完整主矩阵的方法进入九信道总榜。仅有单信道完整回放的方案进入相应扩展表。局部强制干预、实验性上界和事后挑选不参赛，逐项结论见[全局提案池](idea_pool.md)。

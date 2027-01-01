@@ -33,10 +33,12 @@ P2 与 P3 已通过，2027-01-01 开放登记。首轮视角不占用 Idea ID。
 | idea_023 | A5 残差通道的后继损伤 | 以冻结残差合成器脉冲响应估计通道损伤持续性，当前同强度时集中衰减快的通道 | 原生 EP6 全源，对照反向、瞬时能量、009、017 和同信息预测 | [PASS](reviews/idea_023-novelty.md) | [REJECT](reviews/idea_023-motivation.md) | [预登记](proposals/idea_023.md) · [703](experiments/idea_023.md) | 60/375 帧可匹配，无一达到预测差 0.05。相对 2×2 平滑至多改变 18 帧次 |
 | idea_024 | C7 上一动作留下的参考余量 | 前帧同过线能否反转下一动作偏好。固定真实前缀、事件与后缀，对两次相邻聚散动作作双差 | IID30 全源，含 006 两向、32 个固定日程、无结构与全交互决策 | [PASS](reviews/idea_024-novelty.md) | [REJECT](reviews/idea_024-motivation.md) | [预登记](proposals/idea_024.md) · [706、708、712](experiments/idea_024.md) | 主法 631 对当帧对照 660，−2.578 pp。双达标交互为正但严格偏好反转为零 |
 | idea_025 | B7 同侧双补与阈值 | 两主包及两个补量身份不变，判定哪一侧单收时需要两补才能过线。两支同率 | EP6 全源，固定方向、分侧、两端、镜像、相同特征直接拟合 | [PASS](reviews/idea_025-novelty.md) | [REJECT](reviews/idea_025-motivation.md) | [预登记](proposals/idea_025.md) · [709、710](experiments/idea_025.md) | 主序有利的 11 窗全部漏掉，改向 8 窗中 7 窗无差。双序留源均 −0.155 pp |
-| idea_026 | D7 残差合成器的增益变化 | 失去一份能否通过逆归一化放大其余份的校正误差。对比真实和固定增益的受控解码 | IID30 低时间活动源，三等份、真实单失强度、固定增益和直接拟合 | [PASS](reviews/idea_026-novelty.md) | 准备自然码字锁增益干预 | [预登记](proposals/idea_026.md) | — |
-| idea_027 | A6 运动网格的同步形变 | 固定区内模式，分区循环重标三包，分摊最坏面积形变。区别于 017/026 | 高时间活动源 IID30，固定、端点、能量与同信息拟合 | [PASS](reviews/idea_027-novelty.md) | 准备高活动三包干预 | [预登记](proposals/idea_027.md) | — |
+| idea_026 | D7 残差合成器的增益变化 | 失去一份能否通过逆归一化放大其余份的校正误差。对比真实和固定增益的受控解码 | IID30 低时间活动源，三等份、真实单失强度、固定增益和直接拟合 | [PASS](reviews/idea_026-novelty.md) | [REJECT](reviews/idea_026-motivation.md) | [预登记](proposals/idea_026.md) · [713、730](experiments/idea_026.md) | 共同偏差降 2.652% 未达 3%，三臂均 304/324，净增 0 |
+| idea_027 | A6 运动网格的同步形变 | 固定区内模式，分区循环重标三包，分摊最坏面积形变。区别于 017/026 | 高时间活动源 IID30，固定、端点、能量与同信息拟合 | [PASS](reviews/idea_027-novelty.md) | [REJECT](reviews/idea_027-motivation.md) | [预登记](proposals/idea_027.md) · [731](experiments/idea_027.md) | 实际最坏形变降 1.91% 未达 10%，195/585，比最强少 75 帧 |
 | idea_028 | B8 两支的最低可接受收量 | 枚举运动和残差各四份在三个槽的组合，比较完整二维达标边界与线性、矩形近似 | EP6 全源，同率、分支聚散、强直接预测和位置对照 | [PASS](reviews/idea_028-novelty.md) | 开发干预中 | [预登记](proposals/idea_028.md) | — |
 | idea_029 | C8 用校正残差估计纹理运动敏感度 | 假想三包损失的位移沿残差纹理双向采样，比较转向、错位与旋转平均 | IID30 全源，保持 024 两动作，竞争当帧最强对照和同信息直接拟合 | [PASS](reviews/idea_029-novelty.md) | 开发干预中 | [预登记](proposals/idea_029.md) | — |
+| idea_030 | D8 未观测的历史损伤分布 | 同均值时首帧配额是否反转次帧最优份数。联合递推累计损伤与信道状态 | EP5 全源，两帧受控反转、均值、过线、无记忆、同信息直接预测 | 待审 | 未进入 | 预登记中 | — |
+| idea_031 | A7 零填充的自然码字混淆 | 匹配同帧自然运动四元组，阻断部分删失与部分保留同时发生 | IID30 低活动组，锁定 024 门控，比较频数置换、支撑和全零代价 | 待审 | 未进入 | 预登记中 | — |
 
 提案写入 `proposals/<ID>.md`，两项审核分别写入 `reviews/<ID>-novelty.md` 和 `reviews/<ID>-motivation.md`。记录冻结日期、对照环境、否定条件与实际意义。按[研究目标](goal.md)处理补充证据和补位。
 
