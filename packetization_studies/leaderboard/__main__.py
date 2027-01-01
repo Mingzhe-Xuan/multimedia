@@ -126,7 +126,8 @@ def section(root):
         "只有开发期预登记的主要选择器加粗标示，**均未通过动机审核**。"
         "排名表示本次开发样本的观测值，不能代替验证集或终验。",
         "固定布局对应 [002](experiments/idea_002.md)、[009](experiments/idea_009.md)和"
-        "[010](experiments/idea_010.md)。[006](experiments/idea_006.md) 的 C0、C1 是集中方向，"
+        "[010](experiments/idea_010.md)，另列 [017 三个固定相位](experiments/idea_017.md)。"
+        "[006](experiments/idea_006.md) 的 C0、C1 是集中方向，"
         "两方向分别计分。009 的 N/M 为交替两端，R/L 为固定一侧。"
         "只保留可用发送端信息的对照，不含特权特征、镜像平均、人工擦除或 Oracle。"
         "该批干预逐帧保留 MSE，故可复算 PSNR、P05 与方差。"

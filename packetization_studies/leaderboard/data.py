@@ -17,6 +17,7 @@ PINS = {
     "sequence-670/controls.npz": "cc75dbcd6057fa3490f233c658c3122c6ab78c1551bb297f5436647fba39a008",
     "offline-prefix-667.json": "a97a6427ecf175af42c3ab506a724891f434e6ea68fcf8fdfd29839f8e4cda97",
     "offline-sequencer-674.json": "8c123356320860936300af5e970ea32c8114ce95556e4c9eb30e4ca6ef2c0e89",
+    "complement-681/controls.npz": "cb3c4c98c99dcb3752910edc63a32c09fcec04186e740a9f89c4c6c586dbe3ba",
 }
 
 
@@ -152,4 +153,9 @@ def panels(root, v):
         check(int((arr <= 2*clean).sum()) == y["native"]["scores"][name], name)
         arms["009/" + name] = arr
     arms["idea_901"] = v["mse"][-1, :, CHANNELS.index("EP6")]
+    xyz = read(root, "complement-681/controls.npz")
+    _, extra = verify_panel(v, xyz, "EP6")
+    check(list(extra)[:3] == ["X", "Y", "Z"]
+          and all(np.array_equal(extra[k], arms[k]) for k in x["methods"]), "replay 670")
+    arms.update({"017/" + k: extra[k] for k in "XYZ"})
     yield "EP6", clean, arms

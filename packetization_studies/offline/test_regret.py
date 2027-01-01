@@ -49,4 +49,13 @@ def test_suffix():
     assert compare(a, b)["windows"] == 4
     b[0, 0] = D
     assert compare(a, b)["ceiling"] == 51
-    assert not inspect(dict(main=a, shorter=b))["decision"]
+    from .regret import REGISTERED, ABLATIONS
+    controls = {k: b for k in REGISTERED}
+    extras = {k: a for k in ABLATIONS}
+    evidence = inspect(dict(main=a, **controls, **extras))
+    assert not evidence["decision"] and evidence["minimum"] == 51
+    a[:5, 0] = R
+    observed = inspect(dict(main=a, **controls, **extras))
+    assert observed["decision"] and observed["minimum"] >= 57
+    assert observed["expanded_minimum"] == 0
+    assert not inspect(dict(main=a, **controls, **extras) | {"weighted": a})["decision"]

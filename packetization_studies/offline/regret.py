@@ -65,6 +65,10 @@ def compare(a, b):
                 first=tau.tolist())
 
 
+REGISTERED = ("binary", "window", "weighted", "direct", "four", "original", "now")
+ABLATIONS = ("u_gate", "ungated")
+
+
 def inspect(choices):
     main = choices["main"]
     compare_to = {k: compare(main, v) for k, v in choices.items() if k != "main"}
@@ -72,12 +76,15 @@ def inspect(choices):
     steps = (data[..., 1:] != data[..., :-1])
     n = int((main == R).any(1).sum())
     m = int(steps.any((1, 2)).sum())
-    smallest = min(r["ceiling"] for r in compare_to.values())
+    require(set(compare_to) == set(REGISTERED + ABLATIONS), "incomplete B0")
+    smallest = min(compare_to[name]["ceiling"] for name in REGISTERED)
     trans = np.zeros((5, 5), int)
     np.add.at(trans, (data[..., :-1][steps], data[..., 1:][steps]), 1)
     checks = dict(coverage=n >= 5, switching=m >= 5, sufficient=smallest >= 57)
     return dict(decision=all(checks.values()), checks=checks, n_r=n, n_switch=m,
-                minimum=smallest, transitions=trans.tolist(), summaries=compare_to,
+                minimum=smallest, expanded_minimum=min(r["ceiling"] for r in compare_to.values()),
+                registered=REGISTERED, ablations=ABLATIONS,
+                transitions=trans.tolist(), summaries=compare_to,
                 multiple=int((steps.sum(2) > 1).sum()),
                 counts={k: np.bincount(v.ravel(), minlength=5).tolist() for k, v in choices.items()})
 
