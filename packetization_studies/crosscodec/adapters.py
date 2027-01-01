@@ -58,12 +58,17 @@ class Grace(grace.VideoCodec):
 
 class SSF:
     def __init__(self, root, name):
+        from compressai.entropy_models import EntropyBottleneck
+        from compressai.models.utils import remap_old_keys
         from compressai.models.video import ScaleSpaceFlow
         from compressai.zoo.pretrained import load_pretrained
         path = root/"inputs/cross-v1"/(name+".pt")
         require(digest(path) == WEIGHTS[name], "SSF weight")
         state = load_pretrained(torch.load(path, map_location="cpu", weights_only=True))
         self.net = ScaleSpaceFlow.from_state_dict(state).cuda().eval()
+        for key, module in self.net.named_modules():
+            if isinstance(module, EntropyBottleneck):
+                state = remap_old_keys(key, state)
         check_parameters(self.net, state)
 
     def encode(self, path):

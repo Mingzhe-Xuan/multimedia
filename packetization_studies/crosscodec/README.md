@@ -1,9 +1,9 @@
 # 跨模型分包复验
 
 在冻结的 packetization 环境按 Slurm 运行。设置 PACKET_ROOT 和 STUDY_REV 后从仓库根目录提交
-`sbatch --export=ALL packetization_studies/crosscodec/run.sh grace`，模型可选 grace、gracep、ssf5。
+`sbatch --export=ALL packetization_studies/crosscodec/run.sh grace`，模型可选 grace、gracep、ssf3、ssf5、ssf7。
 grace 读取原 2048 档冻结权重，gracep 读取同档 pretrained/2048.model，ssf5 读取 CompressAI
-ssf2020-mse-5。后两份放在 inputs/cross-v1 下并命名为 gracep.pt 和 ssf5.pt，哈希见 __init__.py。
+ssf2020-mse-5，另两档同理。额外权重放在 inputs/cross-v1 下并命名为 gracep.pt 和 ssf{3,5,7}.pt，哈希见 __init__.py。
 使用 decision-706 的开发丢包和 external-756 的外部清单。输出 reports/cross-作业号.tar.gz，
 含开发标签、策略系数、每段视频的输入标识、特征、动作、轨迹、估算码率和逐帧指标。
 

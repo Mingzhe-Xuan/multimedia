@@ -15,6 +15,8 @@ WEIGHTS = {
     "grace": "b46efb19ca89bf8d71a624c654ee8009a3b57ae079cfad22702162f2f2b7e72f",
     "gracep": "faba10f31a342856b2d7f5514bf673b8c10a41115a70106172cbbcc45dc02358",
     "ssf5": "1dd7d5744d5bfd46e0b1711ab74b94e5dce7e895421657ba0d58dc652440fdbf",
+    "ssf3": "undefined",
+    "ssf7": "undefined",
 }
 
 

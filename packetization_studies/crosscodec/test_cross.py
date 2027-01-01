@@ -11,6 +11,20 @@ from packetization_studies.probes.decision import PATHS, tree_maps
 from packetization_studies.probes import spec
 from . import concentrated, layouts
 from .__main__ import replay
+from .adapters import SSF
+
+
+def test_ssf_erased_symbols_use_conditional_means():
+    codec = object.__new__(SSF)
+    codec.net = SimpleNamespace(motion_decoder=lambda x: x,
+                                forward_prediction=lambda ref, mv: ref+mv,
+                                res_decoder=lambda x: 2*x[:, :1])
+    q = torch.tensor([3., -2.]).reshape(2, 1, 1)
+    means = torch.tensor([.5, .125]).reshape_as(q)
+    mask = torch.tensor([[True, True], [True, False], [False, True], [False, False]])
+    f = SimpleNamespace(encoded=(q, means))
+    y = codec.batch(f, mask, None, torch.zeros(4, 1, 1, 1))
+    assert y.flatten().tolist() == [-.25, 3.75, -3.25, .75]
 
 
 def example(channels):
