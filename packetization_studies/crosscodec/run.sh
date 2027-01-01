@@ -13,6 +13,11 @@ work=$(mktemp -d "$PACKET_ROOT/tmp/cross-$SLURM_JOB_ID-XXXXXX")
 git archive "$STUDY_REV" packetization packetization_studies | tar -xf - -C "$work"
 cd "$work"
 source packetization/slurm/env.sh
+if [[ "$1" == dcvc ]]; then
+    package="$PACKET_ROOT/inputs/cross-v1/dcvc.tar.gz"
+    echo "93fe5018c3a35ecd6c7a24e4d97d200c90d4e6d2df6bc2bd9a420619a88b29fc  $package" | sha256sum -c -
+    tar xzf "$package" -C "$work" src
+fi
 python -m pip freeze --all | LC_ALL=C sort | cmp - "$PACKET_ROOT/env.freeze"
 python -m pytest -q packetization_studies/crosscodec --tb=short
 cc -std=c11 -fPIC -O2 -Wall -Wextra -Werror -shared -DX265_CPUS=4 \

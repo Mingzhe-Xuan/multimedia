@@ -12,6 +12,19 @@ from packetization_studies.probes import spec
 from . import concentrated, layouts
 from .__main__ import replay
 from .adapters import SSF
+from .dcvc import restore
+
+
+def test_dcvc_spatial_prior():
+    q = torch.arange(16.).reshape(1, 4, 2, 2)
+    obj = SimpleNamespace(separate_prior=lambda p: p.chunk(3, 1),
+                          get_mask_four_parts=lambda *args: torch.eye(4).reshape(4, 1, 1, 2, 2),
+                          prior=lambda x: torch.cat([x, x], 1))
+    for i in range(1, 4):
+        setattr(obj, "prior_adaptor_"+str(i), lambda x, i=i: x[:, :4]*0+i)
+    y = restore(obj, q, torch.zeros(1, 12, 2, 2), "prior")
+    order = torch.tensor([[0, 3, 2, 1], [3, 0, 1, 2], [2, 1, 0, 3], [1, 2, 3, 0]])
+    assert torch.equal(y, (q+order.reshape_as(q))*.5)
 
 
 def test_ssf_erased_symbols_use_conditional_means():
@@ -58,6 +71,12 @@ def test_history():
     codec = SimpleNamespace(initial=f.clean, batch=step)
     ev = events("test")[0, :3]
     _, flags = replay(codec, [f]*15, ev, None)
+    def cached_step(frame, mask, refresh, ref):
+        y = step(frame, mask, refresh, ref["history"])
+        return dict(ref_frame=y, history=y)
+    f.state = dict(ref_frame=f.clean[None], history=f.clean[None])
+    cached = SimpleNamespace(initial=f.clean, start=f.state, batch=cached_step)
+    assert np.array_equal(flags, replay(cached, [f]*15, ev, None)[1])
     for w in range(3):
         for side in range(2):
             for r in range(3):

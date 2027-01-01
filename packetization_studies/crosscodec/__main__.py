@@ -23,6 +23,7 @@ from packetization_studies.probes import source_list
 from packetization_studies.probes.decision import PATHS
 from . import NAMES, WEIGHTS, actions, layouts
 from .adapters import Grace, SSF
+from .dcvc import DCVC
 
 
 def encode(codec, path, sha):
@@ -33,13 +34,16 @@ def encode(codec, path, sha):
     random.seed(seed)
     frames = codec.encode(path)
     require(len(frames) == 15, "clip length")
-    ref = codec.initial
+    ref = getattr(codec, "start", codec.initial[None])
     for f in frames:
         ones = torch.ones((1, sum(a.size for a in f.planes)), dtype=torch.bool, device="cuda")
-        y = codec.batch(f, ones, ones[:, 0], ref[None])[0]
-        f.diff = float((y-f.clean).abs().max())
+        y = codec.batch(f, ones, ones[:, 0], ref)
+        ref = getattr(f, "state", f.clean[None])
+        if isinstance(ref, dict):
+            f.diff = max(float((y[k]-v).abs().max()) for k, v in ref.items())
+        else:
+            f.diff = float((y-ref).abs().max())
         require(f.diff <= 1e-5, f"clean decode {f.diff}")
-        ref = f.clean
     return frames
 
 
@@ -60,6 +64,10 @@ def replay(codec, frames, ev, quality, model=None):
         initial = frames[start-1].clean if start else codec.initial
         parents = {(): 0}
         states = initial[None].expand(n, *initial.shape)
+        multi = hasattr(codec, "start")
+        if multi:
+            initial = frames[start-1].state if start else codec.start
+            states = {k: None if v is None else v.expand(n, -1, -1, -1) for k, v in initial.items()}
         for t in range(start, start+5):
             f = frames[t]
             ids = torch.tensor(maps[t], dtype=torch.long, device=device)
@@ -69,20 +77,28 @@ def replay(codec, frames, ev, quality, model=None):
             arm = torch.tensor([k[-1] for k in unique], device=device)
             idx = torch.arange(n, device=device).repeat(len(unique))
             keep = loss[idx, t, :10].gather(1, ids[arm.repeat_interleave(n)])
-            refs = states[prior.repeat_interleave(n)*n+idx]
+            rows = prior.repeat_interleave(n)*n+idx
             decoded = []
             values = []
-            for i in range(0, len(idx), 24):
-                sl = slice(i, i+24)
-                output = codec.batch(f, keep[sl], loss[idx[sl], t, 10], refs[sl])
+            size = 6 if multi else 24
+            for i in range(0, len(idx), size):
+                sl = slice(i, i+size)
+                if multi:
+                    refs = {k: None if v is None else v[rows[sl]] for k, v in states.items()}
+                else:
+                    refs = states[rows[sl]]
+                output = codec.batch(f, keep[sl], loss[idx[sl], t, 10], refs)
                 decoded.append(output)
-                y = output.float().clamp(0, 1)
+                y = (output["ref_frame"] if multi else output).float().clamp(0, 1)
                 x = f.original.float()[None].expand_as(y)
                 e = (x-y).square().mean((1, 2, 3))
                 s = torch.zeros_like(e) if dev else quality.ssim(
                     x, y, data_range=1., size_average=False)
                 values.append(torch.stack([e, s], -1))
-            states = torch.cat(decoded)
+            if multi:
+                states = {k: torch.cat([x[k] for x in decoded]) for k in decoded[0]}
+            else:
+                states = torch.cat(decoded)
             parents = {k: i for i, k in enumerate(unique)}
             v = torch.cat(values).view(-1, n, 2).cpu().numpy()
             scores[:, :, t] = v[[parents[k] for k in keys]].transpose(1, 0, 2)
@@ -110,7 +126,8 @@ def main():
     train = source_list(root())
     meta, a = load_controls(root(), "decision-706")
     require([sha for _, sha in train] == [x["source_sha"] for x in meta["inputs"]], "train")
-    codec = (SSF if name.startswith("ssf") else Grace)(root(), name)
+    adapter = DCVC if name == "dcvc" else SSF if name.startswith("ssf") else Grace
+    codec = adapter(root(), name)
     quality = Quality()
     seen = {sha for _, sha in train}
     dev = []
