@@ -2,7 +2,13 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` or `breadth` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth` or `regions` as the argument.
+
+### Spatial response
+
+`regions` runs [007](../../docs/research/packetization/proposals/idea_007.md) only on the three clean anchors per development video. It first bounds the opportunity from 300 whole-color erasures, then uses up to 3,000 partial erasures. A second 3,000 are permitted only if the first seed passes. Every motion scalar is erased three times over ten masks. All other motion colors, residuals and the refresh are received. The model input, patch, geometry and clean MSE are checked in every pass.
+
+`region_stats.py` handles per-tile feature computation, held-out quantile prediction and the preregistered tests. `regions.py` stores pixel responses as float64 arrays under `reports/regions-JOB/pixels/SEED-SOURCE-FRAME-COLOR.npy` on the cluster. Each archive hash in `pixel_sha` is for the entire NPY file. Axes are target (original, clean), height and width. A zero clean MSE keeps raw errors and contributes zero to the normalized screen. The raw single-color baselines used as scratch are temporary. Center, border, clipped outer-ring and far-field contributions in the small control archive always divide by full-frame area. The 11 prespecified comparators determine the first gate. A secondary comparison adds both directions of partial-loss-only prediction. A positive screen is not a video benchmark result.
 
 ```bash
 export PACKET_ROOT=/data/xmz/packetization

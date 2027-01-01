@@ -8,6 +8,7 @@ set -euo pipefail
 : "${PACKET_ROOT:?missing root}"
 : "${STUDY_REV:?missing revision}"
 [[ "$STUDY_REV" =~ ^[0-9a-f]{40}$ ]]
+export PACKET_REV=$STUDY_REV
 umask 077
 work=$(mktemp -d "$PACKET_ROOT/tmp/offline-$SLURM_JOB_ID-XXXXXX")
 git archive "$STUDY_REV" packetization packetization_studies | tar -xf - -C "$work"
