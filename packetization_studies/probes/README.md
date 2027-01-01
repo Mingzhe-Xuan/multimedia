@@ -2,7 +2,11 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport`, `edges`, `pulse`, `decision`, `twins`, `decision_rev` or `gain` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport`, `edges`, `pulse`, `decision`, `twins`, `decision_rev`, `gain`, `gainlock` or `area` as the argument.
+
+`area` runs 027 on the 13 predeclared high temporal activity sources. It freezes 64 rotations per frame before replaying the nine complete paths, verifies the nominal and clipped sampling grids for actual packet losses, and compares with the 161 historical IID30 paths on the identical sources. Region labels, motion tails, nonswapped positions and area denominators are checked separately. The diagnostic heads are never revised after seeing network events.
+
+`gainlock` independently rebuilds all 36 records of 026 before accessing any development event array. It writes the sealed table to the job folder, re-encodes each source, reconstructs the packet maps from the locked headers, then compares every original deterministic field with 713. The original measurement remains traceable to its recorded commit.
 
 `gain` is the low-activity development intervention for 026. It checks the actual synthesis and a fixed-gain diagnostic on identical residuals, verifies affine and quadratic identities, saves local choices and stitched error terms, and scores 972 whole-packet erasures with the original receiver. Diagnostic gains never enter a packet or the benchmark.
 

@@ -139,19 +139,26 @@ def weighted(table, count):
 
 def project_received(net, background, z, gains, observed, bg_out, code, lost):
     bg_w = synthesis(net, background, observed)[0].double()
-    result = []
+    result, effects = [], []
     for k in range(3):
         if lost == k:
             continue
         keep = torch.where(code == k, z, background)
         left = synthesis(net, keep, gains)[0].double()-bg_out
         right = synthesis(net, keep, observed)[0].double()-bg_w
+        effects.append(left-right)
         result.append(torch.stack([((left-right)*left).mean(), (left**2).mean(), (right**2).mean()]))
-    return torch.stack(result), (bg_out-bg_w).square().mean()
+    return torch.stack(result), bg_out-bg_w, effects[0]+effects[1]
+
+
+def background_terms(d, r, base, received):
+    return torch.cat(((d*base).mean((1, 2, 3, 4)),
+                      (d.mean(0)*base.mean(0)).mean()[None],
+                      (base+received-r).abs().amax()[None]))
 
 
 def analyze(net, ref, original, z, full, gain, background, bg_out, code, border, project):
-    d, r, projections, bg = [], [], [], []
+    d, r, projections, bg, components = [], [], [], [], []
     identity, half = [], []
     for j in range(3):
         w = torch.where(code == j, 0., z)
@@ -162,9 +169,10 @@ def analyze(net, ref, original, z, full, gain, background, bg_out, code, border,
         d.append(full-locked)
         r.append(locked-g.double())
         if project:
-            parts, base = project_received(net, background, z, gain, observed, bg_out, code, j)
+            parts, base, contribution = project_received(net, background, z, gain, observed, bg_out, code, j)
             projections.append(parts)
             bg.append(base)
+            components.append(contribution)
     d, r = torch.stack(d), torch.stack(r)
     maps = score_maps(d, r)
     m, b, ml, bl, dr, rr, dm, rm = maps
@@ -175,13 +183,14 @@ def analyze(net, ref, original, z, full, gain, background, bg_out, code, border,
     extra = {}
     if project:
         extra.update(projections=torch.stack(projections).cpu().numpy(),
-                     background=torch.stack(bg).cpu().numpy())
+                     background=torch.stack([v.square().mean() for v in bg]).cpu().numpy(),
+                     background_terms=background_terms(d, r, torch.stack(bg),
+                                                       torch.stack(components)).cpu().numpy())
     return avg, count, errors.cpu().numpy(), extra
 
-def anchor(codec, net, reference, frames, t, events):
+def plan(codec, net, reference, f, t):
     model = codec.model.grace_coder.gracemodel.model
     original = model.resDecoder
-    f = frames[t]
     s = spec(f, t+1)
     _, h, w = s.planes[1]
     start = perf_counter()
@@ -205,7 +214,7 @@ def anchor(codec, net, reference, frames, t, events):
         errors.append(error)
     cells = np.stack(cells)
     chosen = choose(cells[:, 0])
-    heads, ids, actual, predicted, extra, bases = [], [], [], [], [], []
+    heads, ids, actual, predicted, extra, bases, terms = [], [], [], [], [], [], []
     for selected in chosen:
         stitched, head = stitch(code, selected)
         heads.append(head)
@@ -217,6 +226,7 @@ def anchor(codec, net, reference, frames, t, events):
         actual.append(weighted(avg, count))
         extra.append(stats["projections"])
         bases.append(stats["background"])
+        terms.append(stats["background_terms"])
     errors = np.stack(errors)
     require(max(identity) <= 1e-5 and errors[:, [0, 2]].max() <= 1e-5 and
             errors[:, 3:].max() <= 1e-10, "fixed-gain or synthesis discrepancy")
@@ -228,6 +238,31 @@ def anchor(codec, net, reference, frames, t, events):
     require(np.all(fixed == fixed[:1]), "exterior changed with template")
     seconds = perf_counter()-start
 
+    return dict(cells=cells, area=count, actual=actual, predicted=predicted, heads=heads, choice=chosen,
+                layout_sha=hashes, errors=errors, identity=identity, reduced=reduced, background=bases,
+                projections=extra, background_terms=terms, code_sha=checksum(f.planes[1]),
+                seed=np.uint64(s.seed), sizes=s.sizes, seconds=seconds, geometry=np.array([h, w]))
+
+
+def recover_layout(s, record):
+    _, h, w = s.planes[1]
+    code = templates(h, w)
+    ids = []
+    for word, expected in zip(record["heads"], record["layout_sha"]):
+        require(np.asarray(word).shape == (16,), "invalid region header size")
+        q = np.unpackbits(np.asarray(word, np.uint8), bitorder="little").reshape(-1, 2) @ np.array([1, 2])
+        table, encoded = stitch(code, q)
+        mapped = wire(s, table)
+        require(np.array_equal(encoded, word) and checksum(mapped) == expected, "modified header or map")
+        ids.append(mapped)
+    require(len(ids) == len(NAMES), "missing arm")
+    return np.stack(ids)
+
+
+def replay(codec, record, frames, t, events):
+    f = frames[t]
+    require(checksum(f.planes[1]) == record["code_sha"], "re-encoding changed")
+    ids = recover_layout(spec(f, t+1), record)
     prev = codec.initial if t == 0 else frames[t-1].clean
     fresh = decode(codec, f, torch.ones_like(f.encoded.code, dtype=torch.bool), True, prev)
     clean_delta = float((fresh-f.clean).abs().max())
@@ -239,13 +274,15 @@ def anchor(codec, net, reference, frames, t, events):
         for r in range(3):
             for j in range(3):
                 receipt = forced[r, j]
-                keep = torch.as_tensor(receipt[layout], device=z.device)
+                keep = torch.as_tensor(receipt[layout], device=f.original.device)
                 im = decode(codec, f, keep, receipt[-1], prev)
                 raw[k, r, j] = float(mse(f.original, im))
-    return dict(cells=cells, area=count, actual=actual, predicted=predicted, heads=heads, choice=chosen,
-                layout_sha=hashes, errors=errors, identity=identity, reduced=reduced, background=bases,
-                projections=extra, clean_error=clean_delta, forced=forced, mse=raw, clean=clean_error(f),
-                seed=np.uint64(s.seed), sizes=s.sizes, seconds=seconds, geometry=np.array([h, w]))
+    return dict(**record, clean_error=clean_delta, forced=forced, mse=raw, clean=clean_error(f))
+
+
+def anchor(codec, net, reference, frames, t, events):
+    record = plan(codec, net, reference, frames[t], t)
+    return replay(codec, record, frames, t, events)
 
 
 def measure(source):

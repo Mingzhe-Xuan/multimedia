@@ -6,6 +6,7 @@ import numpy as np
 
 from .activation import extend
 from .schedules import schedules
+from .policies import decisions
 from .data import CHANNELS, NAMES, branches, breadth, check, panels, primary, read
 
 BEGIN = "<!-- BEGIN paired-development-v1 -->"
@@ -89,7 +90,11 @@ def tag(name):
     if name.startswith("009/"):
         return "009 预登记" if name == "009/adaptive" else "009 对照"
     if name.startswith("024/"):
-        return "024 固定"
+        if name == "024/joint·C0":
+            return "024 预登记"
+        if name == "024/joint·C1":
+            return "024 镜像消融"
+        return "024 固定" if set(name[4:-3]) <= {"D", "C"} else "024 对照"
     if name.startswith("020/"):
         return "020 固定" if len(name) == 9 else "020 对照"
     return "固定布局"
@@ -123,8 +128,9 @@ def section(root):
     for c, (clean, arms) in results.items():
         ssim = {k: v["ssim"][i, :, CHANNELS.index(c)] for i, k in enumerate(v["methods"])}
         if c == "iid30":
-            schedules(root, v, clean, arms, ssim)
+            trees = schedules(root, v, clean, arms, ssim)
             extend(root, v, clean, arms, ssim)
+            decisions(root, trees, clean, arms, ssim)
         results[c] = (clean, arms, ssim)
     b1 = read(root, "branches-696/controls.npz")
     results["iid20"] = branches(v, b1)
@@ -165,6 +171,9 @@ def section(root):
         "[024](proposals/idea_024.md) 的五位日程按发送顺序列出，D 为元素随机，C 为能量集中。"
         "纯 D、纯 C 已在端点行计入。每条日程均从同一干净窗首沿自身接收参考运行。"
         "新测的端点先逐帧核对 MSE，再用于补齐同一路径的 SSIM。",
+        "024 的 joint 使用前一帧两种分包都达标时的交互。nohistory 只用当前量化特征和窗内位置，"
+        "direct 用完整动作前缀，noJ 去掉最近一步交互，backward 按后续预测动作递推。"
+        "每项均按源留出。joint·C1 仅供镜像复核，未作为该提案的对手。",
         detail("iid20", *results["iid20"]),
         "[016 额外消融](experiments/idea_016.md)仅考察去掉准入和改用原 U，单列复核。"
         "主法与去准入动作全同，U 替换改变了部分像素，达标总数不变。",
