@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .activation import extend
 from .data import CHANNELS, NAMES, branches, breadth, check, panels, primary, read
 
 BEGIN = "<!-- BEGIN paired-development-v1 -->"
@@ -86,6 +87,8 @@ def tag(name):
         return "006 预登记" if name == "006/prefix·C1" else "006 对照"
     if name.startswith("009/"):
         return "009 预登记" if name == "009/adaptive" else "009 对照"
+    if name.startswith("020/"):
+        return "020 固定" if len(name) == 9 else "020 对照"
     return "固定布局"
 
 
@@ -103,16 +106,22 @@ def detail(channel, clean, arms, ssim=None):
                      f"{100*(hits-best)/n:+.3f}", *quality(arr)])
     head = ["名次", "方法", "来源", "达标数", "达标率 %", "距首位 pp", "MSE ×10³", "PSNR", "P05", "方差"]
     if ssim is not None:
-        check(ssim.keys() == arms.keys(), "scope of SSIM")
+        check(ssim.keys() <= arms.keys() and all(x.shape == clean.shape and
+              np.isfinite(x).all() for x in ssim.values()), "scope of SSIM")
         head.append("SSIM")
         for row, (_, name) in zip(rows, ranking(counts)):
-            row.append(f"{ssim[name].mean():.5f}")
+            row.append(f"{ssim[name].mean():.5f}" if name in ssim else "—")
     return "\n\n".join([f"### {channel} · {len(rows)} 项", table(head, rows, text=3)])
 
 
 def section(root):
     v, im = primary(root)
     results = {c: (x, y) for c, x, y in panels(root, v)}
+    for c, (clean, arms) in results.items():
+        ssim = {k: v["ssim"][i, :, CHANNELS.index(c)] for i, k in enumerate(v["methods"])}
+        if c == "iid30":
+            extend(root, v, clean, arms, ssim)
+        results[c] = (clean, arms, ssim)
     b1 = read(root, "branches-696/controls.npz")
     results["iid20"] = branches(v, b1)
     subset = breadth(v, read(root, "breadth-659/controls.npz"), results["EP6"][1])
@@ -144,8 +153,11 @@ def section(root):
         "[006](experiments/idea_006.md) 的 C0、C1 是集中方向，"
         "两方向分别计分。009 的 N/M 为交替两端，R/L 为固定一侧。"
         "只保留可用发送端信息的对照，不含特权特征、镜像平均、人工擦除或 Oracle。"
-        "干预档案逐帧保留 MSE，故可复算 PSNR、P05 与方差。IID20 另有同口径 SSIM。"
-        "各批次未统一测量的指标不从其他布局填补。",
+        "以逐帧 MSE 复算 PSNR、P05 与方差。SSIM 仅在全体样本均有同口径记录时列出，缺项记为 —。",
+        "[020 六条完整序列](experiments/idea_020.md)用 A 表示 4/4/1、B 表示 5/2/2。"
+        "J 前缀代表仅在启用窗内替换，direct3 与 direct8 按达标率预测选三项或八项，"
+        "mse8、ratio8、normal8 分别按原始失真、归一化失真和正态近似选择。"
+        "020 的主判向器已在必要条件处止损，未列作实测方法。",
         detail("iid20", *results["iid20"]),
         "[016 额外消融](experiments/idea_016.md)仅考察去掉准入和改用原 U，单列复核。"
         "主法与去准入动作全同，U 替换改变了部分像素，达标总数不变。",
@@ -155,7 +167,7 @@ def section(root):
         "[005](experiments/idea_005.md)只在去掉五个制表源后运行六个固定对照。"
         "下表统一为其余 20 源，每项 900 帧。其余方法从同一 EP6 面板抽取对应源的留出结果，"
         "未重拟合。该回顾表不用于重设验收场景。",
-        detail("EP6 · 去掉五个制表源", *subset),
+        detail("EP6 · 去掉五个制表源", *subset, {k: x[5:] for k, x in results["EP6"][2].items()}),
         END,
     ])
 

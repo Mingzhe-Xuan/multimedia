@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport` or `edges` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport`, `edges` or `pulse` as the argument.
+
+For 023, `pulse` computes impulse responses of the frozen residual decoder, including the original dequantizer. The development-only A0 test matches nine of eighteen channels by estimated initial disturbance and bounds the possible differences after each first active disagreement. The box and shifted-channel comparisons are kept separate. It never uses an empirical erasure outcome for the choice.
 
 For 021, `edges` checks job 700 before expanding the four decisive cells to the full conditional panel. Slot-weight tables are stationary, independent-side, native-onset and IID30 in that order. Additional fixed pseudo-labels and a conditional position-swap check distinguish branch roles from marginal slot counts. None of these forced masks are leaderboard rows.
 
