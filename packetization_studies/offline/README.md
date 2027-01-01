@@ -2,6 +2,8 @@
 
 These CPU jobs run on Slurm. They read only approved development snapshots and compare exact source, model, environment, protocol, assignment, selector, trace and reconstruction identities. A run fails on a missing cell. All paired inputs are checked against fixed archive SHA-256 values before parsing. The files in the result directories are never modified.
 
+`direction` fits 029 on source-held-out labels from both orientation trees, checking 734 and 740 against the 712 paths. It calibrates one of 65 mixture levels inside each training fold, then locks paths before checking paired suffix opportunities. Both interpolation methods must lead to identical selected levels and paths. Only the primary orientation can be the candidate. Gradients are supplementary controls.
+
 `zero_prefix` bounds 031 without encoding. It replays all locked 024 choices, then counts losses on the previously selected path that could change from the first dispersal with partial data reception through the end of each window. The refresh bit never qualifies a window. This estimate is optimistic and not a candidate score.
 
 `frontier` checks 028 on 733, 653 and 652. `frontier_grid.py` enumerates all 6,561 actions and 252 monotone boundaries. `frontier_fit.py` seals predictions, training manifests, headers and regression coefficients before `frontier.py` scores responses. The direct coefficient blocks are represented by the coefficients of the 256 raw masks and the probability-weighted linear map. Every action score and coefficient is verified against its direct fit. Read both `offline-frontier-<job>.npz` and `.json` in `jobs`. Run stage A2 even after a negative A1 and retain its diagnostic status.

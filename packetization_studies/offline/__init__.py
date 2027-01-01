@@ -9,6 +9,7 @@ import numpy as np
 from packetization_studies.audit import CORE, DEV, digest, require
 
 PINS = {
+    "textures-740": "173be45e79fe0cd52660f921c862237342738428438e5532206ac2b37d4dc63a",
     "boundary-733": "a67e0123cee8c3b924abbd3127c006bf1696d1b35f5d844fb91c312d72c42610",
     "texture-734": "719b8a71ef106a07c9c4675dca6e6e0eb4823f34c95376fa34f8a30b58ad6e51",
     "gain-713": "87bf0f71de0e8b2373fd55ac82899efbaba98ffdaffc2c0f08804940da608e6d",

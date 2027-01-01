@@ -20,6 +20,7 @@ def main():
     sub.add_parser("switch")
     sub.add_parser("frontier")
     sub.add_parser("zero_prefix")
+    sub.add_parser("direction")
     args = parser.parse_args()
     root = Path(os.environ["PACKET_ROOT"])
     if args.study == "quota":
@@ -59,6 +60,10 @@ def main():
         from .zero_prefix import run
         pins = ["decision-706","decision_rev-708","support-652"]
         result = run(root)
+    if args.study == "direction":
+        from .direction import run
+        pins = ["decision-706","decision_rev-708","support-652","texture-734","textures-740"]
+        result = run(root, job)
     result.update(study=args.study, job=job, revision=os.environ["STUDY_REV"],
                   pins={k: PINS[k] for k in pins})
     out = root / "jobs" / f"offline-{args.study}-{job}.json"
