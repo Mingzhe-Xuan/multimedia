@@ -3,7 +3,7 @@ import numpy as np
 
 from .data import CHANNELS, RULES, check, pick, read
 
-FILES = ("decision-706/controls.npz",)
+FILES = ("decision-706/controls.npz", "decision_rev-708/controls.npz")
 ENDPOINT = ("global_energy", "global_energy_rev")
 
 
@@ -41,8 +41,8 @@ def verify(x, side, v, clean, arms, ssim):
     return paths
 
 
-def schedules(root, v, clean, arms, ssim):
-    pred = read(root, "offline-prefix-667.json")["channels"]["iid30"]
+def schedules(root, v, clean, arms, ssim, *, prefix_root=None):
+    pred = read(prefix_root or root, "offline-prefix-667.json")["channels"]["iid30"]
     trees = []
     for side, file in enumerate(FILES):
         x = read(root, file)

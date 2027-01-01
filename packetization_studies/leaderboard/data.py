@@ -9,6 +9,7 @@ from packetization_studies.offline.prefix_fit import RULES
 
 CHANNELS = ("iid10", "iid20", "iid30", "EP1", "EP2", "EP3", "EP4", "EP5", "EP6")
 PINS = {
+    "decision_rev-708/controls.npz": "7535e79187730bf97b8fd3e6ac018c1abab29c1fa7baf7e15787eb4c6c81d092",
     "decision-706/controls.npz": "55a625b61dc21d0f705b3d4a56bdb9b7cdd52a8a01ffb46b1cee6c5cc182527f",
     "moments-697/controls.npz": "122cd303b6d04be7e43fd33323181f5fc80c8c3ff0cdb75287f81150abbebd1a",
     "support-652/controls.npz": "c78d9fe8eb532ac826f3c5179b396a8b033576863479b3163101501b116c02fa",
@@ -122,9 +123,9 @@ def verify_panel(v, x, channel):
     return clean, dict(zip(x["methods"].tolist(), x["mse"]))
 
 
-def panels(root, v):
+def panels(root, v, *, prefix_root=None):
     base = read(root, "coupling-650/controls.npz")
-    pred = read(root, "offline-prefix-667.json")
+    pred = read(prefix_root or root, "offline-prefix-667.json")
     check(not base["failed"].any() and pred["sources"] == v["samples"].tolist(), "prefix")
     for j, channel in enumerate(("iid10", "iid30")):
         check(channel == base["channels"][j], "IID channel")
