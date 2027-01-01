@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement` or `variance` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance` or `refresh` as the argument.
+
+`refresh` evaluates 018's two-step data and BPG events, conditional on any nonzero exterior, on the predeclared low temporal activity half. The 64 states are A1, B1, I1, A2, B2, I2, with the last bit changing fastest. Middle slots with no active values are marginalized. The extra single-refresh cuts use the same six-bit response table. Profiles and patch_xy cover all 25 sources. Response rows index the sorted 12 source_ids. Identical middle backgrounds share a decode and do not create new observations.
 
 `variance` measures 016's two branch switches and the original 010-U with a different outer layout on the same IID20 events. The two focal states are diagnostic interventions. Each successor is delivered intact and starts from its own preceding reconstruction. Archive order is source, anchor, repeat, focal reception, layout D/M/R/C/U, current or successor.
 
