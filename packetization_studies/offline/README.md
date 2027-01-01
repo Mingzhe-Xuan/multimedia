@@ -2,6 +2,8 @@
 
 These CPU jobs run on Slurm. They read only approved development snapshots and compare exact source, model, environment, protocol, assignment, selector, trace and reconstruction identities. A run fails on a missing cell. All paired inputs are checked against fixed archive SHA-256 values before parsing. The files in the result directories are never modified.
 
+`zero_prefix` bounds 031 without encoding. It replays all locked 024 choices, then counts losses on the previously selected path that could change from the first dispersal with partial data reception through the end of each window. The refresh bit never qualifies a window. This estimate is optimistic and not a candidate score.
+
 `frontier` checks 028 on 733, 653 and 652. `frontier_grid.py` enumerates all 6,561 actions and 252 monotone boundaries. `frontier_fit.py` seals predictions, training manifests, headers and regression coefficients before `frontier.py` scores responses. The direct coefficient blocks are represented by the coefficients of the 256 raw masks and the probability-weighted linear map. Every action score and coefficient is verified against its direct fit. Read both `offline-frontier-<job>.npz` and `.json` in `jobs`. Run stage A2 even after a negative A1 and retain its diagnostic status.
 
 Run `switch` for the two prespecified 024 trees. The CPU job saves the source-held-out cuts, inputs, model coefficients, step scores and intact paths as an NPZ alongside the JSON summary. It checks direct and factored predictions, fits the backward control solely on training rows, then compares both physical directions with all pinned complete IID30 development baselines. Controlled interactions and the candidate mirror are diagnostics.
