@@ -2,6 +2,8 @@
 
 These CPU jobs run on Slurm. They read only approved development snapshots and compare exact source, model, environment, protocol, assignment, selector, trace and reconstruction identities. A run fails on a missing cell. All paired inputs are checked against fixed archive SHA-256 values before parsing. The files in the result directories are never modified.
 
+Run `twfit` for 025 A2.1 on the two verified A1 anchor phases. It excludes all three windows of the held-out source from each fit, freezes directions and verifies both orders before any new receiver intervention.
+
 `regret` is 016 B0. It requires gate A on variance-680 and locks the six-feature leave-one-source-out forecasts. Compare the first divergent frame of each common window against seven controls and two supplementary ablations. Count all three repetitions of the remaining suffix, even when the effective nonzero payloads coincide. No candidate outcomes are opened.
 
 Pass `sequencer` for 009 C's initial offline screen. Check the 636 paired reference, 652 features, 668 first-frame responses and 670 complete EP6 plays. The selector uses only window-start summaries at inference. Decisions are common to all three repetitions. `mirror` is descriptive and excluded from deployment comparisons at this gate.

@@ -98,8 +98,7 @@ def extend(root, v, clean, arms, ssim):
     order = [6, 7, *range(6)]
     for rule, choice in other_rules(f, raw[order], clean, counts[order], z):
         arms["020/"+rule] = pick(raw[order], choice)
-        # 650 did not record C0 SSIM. No imputation or partial average.
-        if not (choice == 1).any():
-            available = np.stack([ssim["element_random"], *(ssim["020/"+k] for k in SHAPES)])
-            ssim["020/"+rule] = pick(available, np.maximum(0, choice-1))
+        available = np.stack([ssim["element_random"], ssim["global_energy"],
+                              *(ssim["020/"+k] for k in SHAPES)])
+        ssim["020/"+rule] = pick(available, choice)
     return bound

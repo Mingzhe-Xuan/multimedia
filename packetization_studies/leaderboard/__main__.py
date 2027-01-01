@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from .activation import extend
+from .schedules import schedules
 from .data import CHANNELS, NAMES, branches, breadth, check, panels, primary, read
 
 BEGIN = "<!-- BEGIN paired-development-v1 -->"
@@ -87,6 +88,8 @@ def tag(name):
         return "006 预登记" if name == "006/prefix·C1" else "006 对照"
     if name.startswith("009/"):
         return "009 预登记" if name == "009/adaptive" else "009 对照"
+    if name.startswith("024/"):
+        return "024 固定"
     if name.startswith("020/"):
         return "020 固定" if len(name) == 9 else "020 对照"
     return "固定布局"
@@ -120,6 +123,7 @@ def section(root):
     for c, (clean, arms) in results.items():
         ssim = {k: v["ssim"][i, :, CHANNELS.index(c)] for i, k in enumerate(v["methods"])}
         if c == "iid30":
+            schedules(root, v, clean, arms, ssim)
             extend(root, v, clean, arms, ssim)
         results[c] = (clean, arms, ssim)
     b1 = read(root, "branches-696/controls.npz")
@@ -158,6 +162,9 @@ def section(root):
         "J 前缀代表仅在启用窗内替换，direct3 与 direct8 按达标率预测选三项或八项，"
         "mse8、ratio8、normal8 分别按原始失真、归一化失真和正态近似选择。"
         "020 的主判向器已在必要条件处止损，未列作实测方法。",
+        "[024](proposals/idea_024.md) 的五位日程按发送顺序列出，D 为元素随机，C 为能量集中。"
+        "纯 D、纯 C 已在端点行计入。每条日程均从同一干净窗首沿自身接收参考运行。"
+        "新测的端点先逐帧核对 MSE，再用于补齐同一路径的 SSIM。",
         detail("iid20", *results["iid20"]),
         "[016 额外消融](experiments/idea_016.md)仅考察去掉准入和改用原 U，单列复核。"
         "主法与去准入动作全同，U 替换改变了部分像素，达标总数不变。",

@@ -16,6 +16,7 @@ def main():
     sub.add_parser("cutpoint")
     sub.add_parser("sequencer")
     sub.add_parser("regret")
+    sub.add_parser("twfit")
     args = parser.parse_args()
     root = Path(os.environ["PACKET_ROOT"])
     if args.study == "quota":
@@ -38,6 +39,10 @@ def main():
     if args.study == "regret":
         from .regret import run
         pins = ["variance-680","support-652"]
+        result = run(root)
+    if args.study == "twfit":
+        from .twfit import run
+        pins = ["twins-709","support-652"]
         result = run(root)
     result.update(study=args.study, job=job, revision=os.environ["STUDY_REV"],
                   pins={k: PINS[k] for k in pins})

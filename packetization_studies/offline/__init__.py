@@ -9,6 +9,7 @@ import numpy as np
 from packetization_studies.audit import CORE, DEV, digest, require
 
 PINS = {
+    "twins-709": "533f459333e172f0158dc8e0adfd65ca9d58d0791852b8768ab66ec8afd461a6",
     "neighbor-700": "ec2764f34b6d281d1cb33b600abaf1d5a97b1be3498cdc3df8546d3f12c1d1ba",
     "variance-680": "af0e36b75ff5f96053ebe99c0298907e1c688714e72f0d9f640a45d76a43f2c6",
     "lifecases-671": "afb60de1b289879079d41d6b7e881aea56c9eb0364b76daa2c65b7439d7519fd",
