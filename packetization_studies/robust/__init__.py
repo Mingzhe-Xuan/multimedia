@@ -1,4 +1,6 @@
 """Paired loss-aware P-frame training with ten logical data packets."""
+import os
+
 import torch
 
 LAYOUTS = ("random", "concentration", "ranked", "multi3")
@@ -7,7 +9,8 @@ SEEDS = (2027, 2028, 2029)
 CHANNELS = ("iid30", "iid10", "long30")
 BATCH = 32
 ARMS = LAYOUTS + ("clean",)
-PLAN = dict(batch=BATCH, lr=1e-4, decay_after=384, decay=.1, alpha=1/128, frames=2)
+LR = {"main": 1e-4, "low": 1e-5}[os.environ.get("VIMEO_LR", "main")]
+PLAN = dict(batch=BATCH, lr=LR, decay_after=384, decay=.1, alpha=1/128, frames=2)
 REPS = 3
 
 

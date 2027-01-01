@@ -176,7 +176,7 @@ def main():
         rows = list(csv.DictReader(file))
     require(len(rows) == 1080, "number of curve points")
     page = Path(__file__).with_name("curves.html").read_text(encoding="utf8")
-    (args.folder/"robust.html").write_text(page.replace("__ROWS__", json.dumps(rows)), encoding="utf8")
+    (args.folder/"robust.html").write_text(page.replace("__ROWS__", json.dumps(rows)).replace("__LR__", str(PLAN["lr"])), encoding="utf8")
 
 
 if __name__ == "__main__":
