@@ -2,7 +2,11 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments` or `neighbor` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport` or `edges` as the argument.
+
+For 021, `edges` checks job 700 before expanding the four decisive cells to the full conditional panel. Slot-weight tables are stationary, independent-side, native-onset and IID30 in that order. Additional fixed pseudo-labels and a conditional position-swap check distinguish branch roles from marginal slot counts. None of these forced masks are leaderboard rows.
+
+For 022, `transport` replays the exact IID30 element-random prefix, forks the same reference into two matched MV masks, and traces the frozen warp. Integer neighborhoods and fractional weights are also crossed offline. Neither the hooks nor the counterfactual estimates feed back into decoding. Axes are source, noninitial frame, repetition, L/H and (for scores) clean/actual reference.
 
 `neighbor` performs the first 021 diagnostic on the predetermined low-activity development half. With a common background and zero off-table activation, the four F outcomes and an exact supplement identity determine the stationary EP6 F versus X contrast. The 36 anchors share the same denominator even in ties. No scores for unmeasured masks or whole paths are inferred.
 
