@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal`, `lifeline` or `sequence` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence` or `lifecases` as the argument.
+
+`lifecases` reuses the checksum-pinned lost arm 669. It measures the paired received arm, then runs the three-loss control only when the A1 gap passes. The second panel uses the `triple_` prefix. Each nested summary has the same descriptive fields as `lifeline`. Use only top-level A1/A2 and decision for these stages.
 
 `sequence` runs 009 B on the native EP6 paired paths. The eight outputs are C1 then H with N/M/R/L schedules. The four maps per frame are ordered C1 left/right and H left/right. Spare tail units stay fixed. The controlled estimates, full trajectories and three-action hindsight ceiling are reported separately.
 

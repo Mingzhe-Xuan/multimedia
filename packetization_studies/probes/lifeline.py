@@ -77,7 +77,18 @@ def coverage(ids, motions, kept):
             np.sum(total == 0), missing / total.size]
 
 
-def anchor(codec, frames, j, clean):
+def exposures(b, condition):
+    kept = cases(b)
+    if condition == "lost":
+        return kept
+    require(condition in ("received", "triple"), "unknown treatment")
+    kept[..., b] = True
+    if condition == "triple":
+        kept = kept.all(0, keepdims=True)
+    return kept
+
+
+def anchor(codec, frames, j, clean, condition="lost"):
     ref = codec.initial if not j else frames[j-1].clean
     f, g = frames[j:j+2]
     s = spec(f, j+1)
@@ -88,30 +99,37 @@ def anchor(codec, frames, j, clean):
     second = decode(codec, g, full, True, first)
     error = [float((x-y.clean).abs().max()) for x, y in zip((first, second), (f, g))]
     require(max(error) <= 1e-5, "intact replay mismatch")
-    kept = cases(b)
+    kept = exposures(b, condition)
     labels = ids.reshape(3, 224, *f.planes[0].shape[1:])[:, MV]
     motion = f.planes[0][MV]
     features = np.concatenate(f.planes).astype(float).ravel()
     stats = np.array([[np.bincount(a, weights=w, minlength=10)
                        for w in (features != 0, features**2)] for a in ids])
     mass = np.einsum("abk,dik->adib", stats, ~kept)
+    expected = 3 if condition == "triple" else 2
+    repeats = len(kept)
+    total = stats.sum(2)
+    main = stats[:, :, b]
+    summed = 2*total+7*main if condition == "lost" else expected*(total-main)
     require(np.array_equal(mass[0].sum(1), mass[2].sum(1)) and np.array_equal(
-        mass.sum(2), np.repeat((2*stats.sum(2)+7*stats[:, :, b])[:, None, :], 2, 1)),
+        mass.sum(2), np.repeat(summed[:, None, :], repeats, 1)),
         "mismatched aggregate losses")
     maps = torch.as_tensor(ids, device=ref.device)
     receive = torch.as_tensor(kept, device=ref.device)
-    geom = np.empty((3, 2, 9, 6))
+    geom = np.empty((3, repeats, 9, 6))
     raw = []
-    for a, d, i in np.ndindex((3, 2, 9)):
+    for a, d, i in np.ndindex((3, repeats, 9)):
         geom[a, d, i] = coverage(labels[a], motion, kept[d, i])
         u = decode(codec, f, receive[d, i][maps[a]], True, ref)
         v = decode(codec, g, full, True, u)
         raw.append(torch.stack([mse(f.original, u), mse(g.original, v),
                                 (u.double()-first.double()).square().mean(),
                                 (v.double()-second.double()).square().mean()]))
-    raw = torch.stack(raw).cpu().numpy().reshape(3, 2, 9, 4)
-    require(np.all(geom[0, :, :, :2] == 14) and np.all(
-        geom[0, :, :, 2:4] == np.arange(2)[:, None, None]), "grid invariant")
+    raw = torch.stack(raw).cpu().numpy().reshape(3, repeats, 9, 4)
+    slots = 14 if condition == "lost" else 36-2*expected
+    holes = np.arange(2)[:, None, None] if condition == "lost" else 0
+    require(np.all(geom[0, :, :, :2] == slots) and np.all(
+        geom[0, :, :, 2:4] == holes), "grid invariant")
     return dict(main=b, time=j+1, seed=np.uint64(s.seed), kept=kept, geometry=geom,
                 loss=mass, packets=stats, quota=quotas, raw=raw, clean=clean[j:j+2],
                 passed=raw[..., :2] <= 2*clean[j:j+2], reference=error,
@@ -119,14 +137,14 @@ def anchor(codec, frames, j, clean):
                 layout_sha=[hashlib.sha256(a.astype("<i4").tobytes()).hexdigest() for a in ids])
 
 
-def measure(source):
+def measure(source, condition="lost"):
     public, _ = inputs(source)
     rows = []
     for i in range(SOURCES):
         frames, sha = source.get(i)
         clean = np.array([clean_error(f) for f in frames])
         check_traces(public, i, sha, ("iid30",), clean)
-        rows.extend(anchor(source.codec, frames, j, clean) for j in ANCHORS)
+        rows.extend(anchor(source.codec, frames, j, clean, condition) for j in ANCHORS)
         print("OBSERVED", i, flush=True)
     return {k: np.stack([row[k] for row in rows]).reshape(SOURCES, 3, *np.shape(v))
             for k, v in rows[0].items()}
@@ -145,9 +163,9 @@ def split(y):
     return result
 
 
-def summarize(x):
+def summarize(x, repeats=2):
     y = x["passed"]
-    require(y.shape == (25, 3, 3, 2, 9, 2) and y.dtype == np.bool_ and
+    require(y.shape == (25, 3, 3, repeats, 9, 2) and y.dtype == np.bool_ and
             np.array_equal(y, x["raw"][..., :2] <= 2*x["clean"][:, :, None, None, None, :]) and
             np.array_equal(x["time"], np.tile(ANCHORS+1, (SOURCES, 1))), "mismatched panel")
     result = split(y)
