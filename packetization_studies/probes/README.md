@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches` or `moments` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments` or `neighbor` as the argument.
+
+`neighbor` performs the first 021 diagnostic on the predetermined low-activity development half. With a common background and zero off-table activation, the four F outcomes and an exact supplement identity determine the stationary EP6 F versus X contrast. The 36 anchors share the same denominator even in ties. No scores for unmeasured masks or whole paths are inferred.
 
 `moments` tests 020 on all IID30 development windows. It changes the payload split over three physical slots from 4/4/1 to 5/2/2 with the same nine core groups and controlled filler swaps. Pair co-loss matches in permutation expectation. Six fixed paths share the traces of 650 and the two endpoints of 667. The bounds aggregate all five frames and all three repeats before choosing each action. They provide no deployed gain or causal evidence.
 
