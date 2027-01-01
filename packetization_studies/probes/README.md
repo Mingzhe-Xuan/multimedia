@@ -2,7 +2,13 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions` or `spectrum` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum` or `focal` as the argument.
+
+### Paired core strength
+
+`focal` runs the [009](../../docs/research/packetization/proposals/idea_009.md) first checkpoint. The fixed core and filler come from the pinned five-source calibration in `width-653`. All non-focal symbols and both refreshes are delivered. The half-strength contrast swaps exactly 11 whole channel-equivalents of symbols at fixed focal capacity. This isolated intervention never needs to assign labels to the non-focal symbols, which are all retained.
+
+The axes of `mse` and `passed` are video, window, strength (full, half), first core delivered (0, 1), and measurement (first frame, second with core dropped, second with core delivered). The first reconstruction is reused for the two second-frame branches, for 900 total decodes. `patterns` uses the four second-frame bits in order 00, 01, 10, 11 from most to least significant. Report both the binary and continuous interactions. The real endpoint-weighted diagnostic uses only the actual event positions from the archived EP6 panel. The actual whole-packet replay is reserved for a subsequent gate.
 
 ### Error propagation
 
