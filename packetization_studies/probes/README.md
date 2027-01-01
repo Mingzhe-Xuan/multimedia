@@ -2,7 +2,13 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth` or `regions` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions` or `spectrum` as the argument.
+
+### Error propagation
+
+`spectrum` performs the first [008](../../docs/research/packetization/proposals/idea_008.md) checkpoint. Three supplied templates each use 128 independent public channel phases. A channel gives each label one position per complete 2×5 cell. A fixed leftover allocation preserves branch counts. Only the motion branch experiences the rotating three-label erasure. The next two frames are delivered and decoded using the last reconstruction from that same intervention. A separate clean replay checks all 225 references.
+
+In `controls.npz`, axes of `energy` and `mse` are source, clean anchor, loss onset, H/L/R and lag 0/1/2. The two `smooth` terms are the raw numerator and denominator. Use `match` for the registered subset, and include all zero disturbances in the unconditional rates. A positive preliminary gate requires a separate negative-control and proxy check before any real trajectory test.
 
 ### Spatial response
 

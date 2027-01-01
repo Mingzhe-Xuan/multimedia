@@ -177,8 +177,13 @@ def strata(x, s, idx, y, d, choose, lost):
     for k, key in enumerate(("bpp", "clean", "temporal", "sites")):
         if k == 0:
             groups = z[..., k].argsort(axis=None, kind="stable").argsort().reshape(N, 3)//25
-        elif k < 3:
+        elif k == 1:
             groups = (z[..., k] > np.median(z[..., k])).astype(int)
+        elif k == 2:
+            # P3 sorts complete videos, putting the middle of 25 in the high group.
+            order = np.argsort(s["profiles"][:, 1], kind="stable")
+            high = np.argsort(order) >= len(order)//2
+            groups = np.broadcast_to(high[:, None].astype(int), (len(high), 3))
         else:
             groups = s["sites"][:, ::5]
         out[key] = {str(i): describe(y, d, choose, (groups == i)[:, None, :, None])

@@ -105,6 +105,13 @@ def test_mechanism_and_trajectory_axes(monkeypatch):
     assert sum(z[0] for z in result["splits"]["events"].values()) == 1125
     assert len(result["quality"]) == 48
     assert sum(z[0] for z in result["splits"]["bpp"].values()) == 1125
+    assert [result["splits"]["temporal"][str(i)][0] for i in range(2)] == [540, 585]
+    tied = dict(s, profiles=np.zeros_like(s["profiles"]))
+    dmask = np.zeros((25, 3, 3, 5), bool)
+    chosen = np.zeros((25, 3), bool)
+    chosen[12] = True
+    res = a.strata(x, tied, 1, np.stack([dmask, dmask]), dmask, chosen, lost)
+    assert res["temporal"]["1"][:2] == [585, 45] and res["temporal"]["0"][:2] == [540, 0]
     assert result["quality"]["prefix_global_energy_rev"]["all"]["rate"] == pytest.approx(result["rates"][0][2])
     a.json.dumps(result, allow_nan=False)
     locked["choose"][0][1] = not locked["choose"][0][1]
