@@ -5,6 +5,7 @@
 和 `sbatch --export=ALL packetization_studies/robust/run.sh ssf5`。
 使用 inputs/cross-v1 下的两份预训练权重、Vimeo-90K 七帧版训练集的 512 个随机序列和 external-756 的 96 段外部清单。
 每作业独立产生 reports/robust-作业号.tar.gz 及 checkpoints/robust-作业号 下的更新模块参数。
+关闭原作业号自动重排。恢复时将旧作业号作为模型名后的参数。仅接受同版本或 f09dc7a 这一训练实现相同的版本，校验配置、输入和四个权重摘要后复制完整组，未完成的组从预训练权重重跑。
 检查点名依次为种子、布局索引、训练步。重建时先载入对应预训练模型，再覆盖这些模块。
 
 - __init__.py 实现十包等元素容量，每次随机置换包位。random 打散所有元素，concentration 集中能量最高的 floor(C/10) 个完整通道，其余随机，ranked 按通道能量排序后按元素数分十级，边界通道可能拆分，multi3 把相同头部元素均分到三包，其余随机。信令和超先验假定可靠，不估计实际 MTU。

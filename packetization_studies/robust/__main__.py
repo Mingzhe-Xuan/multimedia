@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import shutil
 import sys
 import time
 
@@ -139,6 +140,30 @@ def run(codec, pretrained, arm, seed, train, test, events, checkpoints, out):
         print("SCORED", tag)
 
 
+def restore(base, config, previous, arm, seed, out, ckpt):
+    if not previous:
+        return False
+    src = base/"reports"/("robust-"+previous)
+    weights = base/"checkpoints"/("robust-"+previous)
+    origin = json.loads((src/"lock.json").read_text())
+    expected = json.loads(json.dumps(config))
+    for field in ("job", "rev", "parent"):
+        origin.pop(field, None)
+        expected.pop(field, None)
+    require(origin == expected, "recovery configuration")
+    tags = [f"{seed}-{arm}-{step}" for step in STEPS[1:]]
+    if not all((src/(t+".npz")).is_file() and (weights/(t+".pt")).is_file() for t in tags):
+        return False
+    for t in tags:
+        with np.load(src/(t+".npz"), allow_pickle=False) as z:
+            require(str(z["checkpoint"]) == digest(weights/(t+".pt")), "checkpoint digest")
+    for t in tags:
+        shutil.copyfile(src/(t+".npz"), out/(t+".npz"))
+        shutil.copyfile(weights/(t+".pt"), ckpt/(t+".pt"))
+    print("RESTORED", previous, seed, arm)
+    return True
+
+
 def main():
     job = os.environ["SLURM_JOB_ID"]
     name = sys.argv[1]
@@ -176,13 +201,22 @@ def main():
     config = dict(job=job, rev=os.environ["PACKET_REV"], codec=name, layouts=LAYOUTS,
                   arms=ARMS, plan=PLAN, steps=STEPS, seeds=SEEDS, channels=CHANNELS, samples=records, train=sources,
                   blocks=codec.blocks, parameters=sum(p.numel() for p in params))
+    previous = sys.argv[2] if len(sys.argv) > 2 else ""
+    if previous:
+        require(previous.isdecimal(), "previous job")
+        old = json.loads((root()/"reports"/("robust-"+previous)/"lock.json").read_text())
+        require(old["job"] == previous and old["rev"] in (config["rev"],
+                "f09dc7a1653b7201283521b01a1413f407ff8b5a"), "parent revision")
+        config["parent"] = [previous, old["rev"]]
     (out/"lock.json").write_text(json.dumps(config))
     baseline = evaluate(codec, test, events, True)
     np.savez_compressed(out/"baseline.npz", **baseline, events=ev, diff=check(codec, test))
     print("BASELINE", name)
     for j, seed in enumerate(SEEDS):
         for i in range(len(ARMS)):
-            run(codec, init, (i+j) % len(ARMS), seed, train, test, events, ckpt, out)
+            arm = (i+j) % len(ARMS)
+            if not restore(root(), config, previous, arm, seed, out, ckpt):
+                run(codec, init, arm, seed, train, test, events, ckpt, out)
     print("COMPLETE", job)
 
 

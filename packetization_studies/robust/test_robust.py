@@ -54,6 +54,34 @@ def test_gradient():
     assert torch.equal(x.grad, torch.ones_like(x))
 
 
+def test_recovery(tmp_path):
+    import json
+    from packetization.datasets import digest
+    from .__main__ import restore
+    from . import STEPS
+    src, weights, dest, ck = [tmp_path/d for d in ("reports/robust-1", "checkpoints/robust-1", "out", "ck")]
+    for p in (src, weights, dest, ck):
+        p.mkdir(parents=True)
+    cfg = {"codec": "gracep", "train": ["a"], "job": "1"}
+    (src/"lock.json").write_text(json.dumps(cfg))
+    def attempt():
+        return restore(tmp_path, cfg, "1", 0, 2027, dest, ck)
+    for step in STEPS[1:]:
+        assert not attempt() and not list(dest.iterdir())
+        name = f"2027-0-{step}"
+        file = weights/(name+".pt")
+        file.write_bytes(name.encode())
+        np.savez(src/(name+".npz"), checkpoint=digest(file))
+    cfg["job"] = "2"
+    assert attempt() and len(list(dest.iterdir())) == len(list(ck.iterdir())) == 4
+    file.write_bytes(b"bad")
+    with pytest.raises(Exception, match="checkpoint digest"):
+        attempt()
+    cfg["train"] = ["different"]
+    with pytest.raises(Exception, match="recovery configuration"):
+        attempt()
+
+
 def test_metrics():
     error = np.full((96, 4, 3, 3, 5), .001)
     error[:, 2, :, 0, 0] = .01

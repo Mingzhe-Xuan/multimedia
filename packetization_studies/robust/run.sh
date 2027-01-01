@@ -4,6 +4,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --mem=40G
 #SBATCH --time=05:00:00
+#SBATCH --no-requeue
 set -euo pipefail
 : "${SLURM_JOB_ID:?}" "${PACKET_ROOT:?}" "${STUDY_REV:?}"
 [[ "$STUDY_REV" =~ ^[0-9a-f]{40}$ ]]
