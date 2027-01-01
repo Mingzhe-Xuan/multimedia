@@ -2,6 +2,8 @@
 
 These CPU jobs run on Slurm. They read only approved development snapshots and compare exact source, model, environment, protocol, assignment, selector, trace and reconstruction identities. A run fails on a missing cell. All paired inputs are checked against fixed archive SHA-256 values before parsing. The files in the result directories are never modified.
 
+Pass `cutpoint` to `offline/run.sh` to lock the 012 window predictions. Only public run 636 and support 652 enter the fit. The output `jobs/offline-cutpoint-<job>.json` records both channels, inputs, all fold coefficients, predictions, decisions and the competing state-independent cut. Saving this output with a checksum precedes access to any concentrated or mixed paths in 012.
+
 For the fixed independent quota control, run the regular benchmark on `--strategy idea_901 --run-id quota`. Wait for the GPU job to finish and replace the example output ID in the last argument.
 
 ```bash

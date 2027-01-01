@@ -13,6 +13,7 @@ def main():
     sub = parser.add_subparsers(dest="study", required=True)
     sub.add_parser("quota").add_argument("run")
     sub.add_parser("prefix")
+    sub.add_parser("cutpoint")
     args = parser.parse_args()
     root = Path(os.environ["PACKET_ROOT"])
     if args.study == "quota":
@@ -24,6 +25,10 @@ def main():
         from .prefix import run
         pins.append("support-652")
         result = run(root, job)
+    if args.study == "cutpoint":
+        from .cutpoint import run
+        pins = ["support-652"]
+        result = run(root)
     result.update(study=args.study, job=job, revision=os.environ["STUDY_REV"],
                   pins={k: PINS[k] for k in pins})
     out = root / "jobs" / f"offline-{args.study}-{job}.json"
