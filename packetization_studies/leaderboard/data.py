@@ -9,6 +9,8 @@ from packetization_studies.offline.prefix_fit import RULES
 
 CHANNELS = ("iid10", "iid20", "iid30", "EP1", "EP2", "EP3", "EP4", "EP5", "EP6")
 PINS = {
+    "breadth-659/controls.npz": "1e8aa823f9a6b603aa9330c31e4ed111f8fd8a5ea7f9df9e74945b946a915d31",
+    "branches-696/controls.npz": "143f1b7eaf5033e64b8b0e85755be11fb595a13aaa4b004517afe0194d301de1",
     "quota-check-661/results.json": "a369c0b6af12a311b80c3a42c825a74e5fafb26c893ba1416038baef27391cf6",
     "vid-main-636/results.json": "d2b04f6bb47803176c3e793923915cc1fa7bd9b2b1dfcabeb7126ab2f306ec30",
     "img-main-627/results.json": "0fc5274f7de3e68a3dadc99e94c0c5ed10cfb1b95b25603cf6750618efeeafbe",
@@ -159,3 +161,50 @@ def panels(root, v):
           and all(np.array_equal(extra[k], arms[k]) for k in x["methods"]), "replay 670")
     arms.update({"017/" + k: extra[k] for k in "XYZ"})
     yield "EP6", clean, arms
+
+
+def branches(v, x):
+    c = CHANNELS.index("iid20")
+    clean = v["clean_mse"][:, c]
+    methods = x["methods"].tolist()
+    check(len(methods) == len(set(methods)) == 50 and methods[0] == "main", "B1 methods")
+    check(np.array_equal(x["samples"], v["samples"]) and
+          np.array_equal(np.broadcast_to(x["clean"][:, None], clean.shape), clean), "B1 sources")
+    events = (x["events"] * (2**np.arange(10, -1, -1))).sum(-1)
+    check(np.array_equal(events, v["events"][:, c]), "B1 events")
+    check(np.array_equal(x["passed"], x["mse"] <= 2*clean)
+          and x["ssim"].shape == x["mse"].shape == (50, 25, 3, 15)
+          and np.isfinite(x["ssim"]).all() and np.all(x["mse"] > 0)
+          and np.isfinite(x["mse"]).all(), "B1 measures")
+    for i, k in enumerate(v["methods"]):
+        for key in ("ssim", "mse"):
+            check(np.array_equal(x[key][methods.index(k)], v[key][i, :, c]), "B1 benchmark")
+    for i, choice in enumerate(x["window_ids"]):
+        for key in ("ssim", "mse"):
+            check(np.array_equal(pick(x[key][:32], choice), x[key][32+i]), "B1 selection")
+    chosen = [i for i, k in enumerate(methods) if k not in ("u_gate", "ungated")]
+
+    def key(k):
+        return k if k in v["methods"] or k.startswith("006/") else "016/" + k
+
+    groups = [{key(methods[i]): x[k][i] for i in chosen} for k in ("mse", "ssim")]
+    return clean, *groups
+
+
+def breadth(v, x, prior):
+    s = x["source_index"]
+    check(np.array_equal(s, np.arange(5, 25)) and np.array_equal(x["samples"], v["samples"])
+          and np.array_equal(x["widths"], [22, 44, 66]), "005 source panel")
+    c = CHANNELS.index("EP6")
+    events = (x["events"] * (2**np.arange(10, -1, -1))).sum(-1)
+    clean = v["clean_mse"][s, c]
+    check(np.array_equal(events, v["events"][s, c]) and
+          np.array_equal(clean, np.broadcast_to(x["clean"][:, None], clean.shape)), "005 pairing")
+    check(x["mse"].shape == (20, 3, 2, 3, 15)
+          and np.isfinite(x["mse"]).all() and (x["mse"] > 0).all()
+          and np.array_equal(x["passed"], x["mse"] <= 2*clean[:, None, None]), "005 scores")
+    values = {k: a[s] for k, a in prior.items()}
+    for i, width in enumerate(x["widths"]):
+        for j, name in enumerate(("原向", "镜像")):
+            values[f"005/{width}·{name}"] = x["mse"][:, i, j]
+    return clean, values

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .data import CHANNELS, NAMES, check, panels, primary
+from .data import CHANNELS, NAMES, branches, breadth, check, panels, primary, read
 
 BEGIN = "<!-- BEGIN paired-development-v1 -->"
 END = "<!-- END paired-development-v1 -->"
@@ -80,6 +80,8 @@ def tag(name):
         return "固定配额"
     if name in NAMES:
         return "公共"
+    if name.startswith("016/"):
+        return "016 预登记" if name == "016/main" else "016 对照"
     if name.startswith("006/"):
         return "006 预登记" if name == "006/prefix·C1" else "006 对照"
     if name.startswith("009/"):
@@ -87,7 +89,7 @@ def tag(name):
     return "固定布局"
 
 
-def detail(channel, clean, arms):
+def detail(channel, clean, arms, ssim=None):
     counts = {k: int((v <= 2*clean).sum()) for k, v in arms.items()}
     best = max(counts.values())
     n = clean.size
@@ -100,12 +102,25 @@ def detail(channel, clean, arms):
         rows.append([rank, label_text, tag(name), hits, f"{100*hits/n:.3f}",
                      f"{100*(hits-best)/n:+.3f}", *quality(arr)])
     head = ["名次", "方法", "来源", "达标数", "达标率 %", "距首位 pp", "MSE ×10³", "PSNR", "P05", "方差"]
+    if ssim is not None:
+        check(ssim.keys() == arms.keys(), "scope of SSIM")
+        head.append("SSIM")
+        for row, (_, name) in zip(rows, ranking(counts)):
+            row.append(f"{ssim[name].mean():.5f}")
     return "\n\n".join([f"### {channel} · {len(rows)} 项", table(head, rows, text=3)])
 
 
 def section(root):
     v, im = primary(root)
     results = {c: (x, y) for c, x, y in panels(root, v)}
+    b1 = read(root, "branches-696/controls.npz")
+    results["iid20"] = branches(v, b1)
+    subset = breadth(v, read(root, "breadth-659/controls.npz"), results["EP6"][1])
+    ablation = []
+    for k in ("main", "ungated", "u_gate"):
+        i = b1["methods"].tolist().index(k)
+        ablation.append([k, int(b1["passed"][i].sum()), *quality(b1["mse"][i]),
+                         f"{b1['ssim'][i].mean():.5f}"])
     return "\n\n".join([
         BEGIN,
         "## GRACE 开发集 · 九信道总榜",
@@ -121,18 +136,26 @@ def section(root):
         overview(im, False),
         "## GRACE 开发集 · 单信道扩展对照",
         "每项 1,125 帧，含公共基线、901 及有该信道完整配对回放的研究布局和选择器。"
-        "各方法使用相同的 25 源与三重复，同一窗口的三重复共用窗首动作。"
-        "每个选择器按留一源记录选择整条五帧轨迹，禁止事后择优。"
-        "只有开发期预登记的主要选择器加粗标示，**均未通过动机审核**。"
+        "各方法使用相同的 25 源与三重复。窗首动作在三重复上共享，逐帧决策沿各自真实前缀回放。"
+        "学习选择器按源留出，不允许事后择优。主要研究选择器另标预登记。"
         "排名表示本次开发样本的观测值，不能代替验证集或终验。",
         "固定布局对应 [002](experiments/idea_002.md)、[009](experiments/idea_009.md)和"
         "[010](experiments/idea_010.md)，另列 [017 三个固定相位](experiments/idea_017.md)。"
         "[006](experiments/idea_006.md) 的 C0、C1 是集中方向，"
         "两方向分别计分。009 的 N/M 为交替两端，R/L 为固定一侧。"
         "只保留可用发送端信息的对照，不含特权特征、镜像平均、人工擦除或 Oracle。"
-        "该批干预逐帧保留 MSE，故可复算 PSNR、P05 与方差。"
-        "缺少统一的 SSIM、LPIPS、布局时间和序列化字节测量，不从其他布局填补。",
+        "干预档案逐帧保留 MSE，故可复算 PSNR、P05 与方差。IID20 另有同口径 SSIM。"
+        "各批次未统一测量的指标不从其他布局填补。",
+        detail("iid20", *results["iid20"]),
+        "[016 额外消融](experiments/idea_016.md)仅考察去掉准入和改用原 U，单列复核。"
+        "主法与去准入动作全同，U 替换改变了部分像素，达标总数不变。",
+        table(["消融", "达标数", "MSE ×10³", "PSNR", "P05", "方差", "SSIM"], ablation, text=1),
         *(detail(channel, *results[channel]) for channel in ("iid30", "EP6", "iid10")),
+        "## GRACE 开发集 · 005 校准外子集",
+        "[005](experiments/idea_005.md)只在去掉五个制表源后运行六个固定对照。"
+        "下表统一为其余 20 源，每项 900 帧。其余方法从同一 EP6 面板抽取对应源的留出结果，"
+        "未重拟合。该回顾表不用于重设验收场景。",
+        detail("EP6 · 去掉五个制表源", *subset),
         END,
     ])
 
