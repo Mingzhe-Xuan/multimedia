@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal` or `lifeline` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal`, `lifeline` or `sequence` as the argument.
+
+`sequence` runs 009 B on the native EP6 paired paths. The eight outputs are C1 then H with N/M/R/L schedules. The four maps per frame are ordered C1 left/right and H left/right. Spare tail units stay fixed. The controlled estimates, full trajectories and three-action hindsight ceiling are reported separately.
 
 `lifeline` checks the loss arm of 010 A1. For 75 clean-reference pairs, B, R and P share per-channel counts and 18 erasure masks. The next frame uses the damaged reference and all packets. `raw` stores current and next MSE, then squared RGB perturbation for both. Geometry columns are minimum and mean received slots, maximum and mean empty sites in complete 3×3 neighborhoods, total empty sites, and the fraction of all sites losing a nonzero observation. This stage can reject, never promote, the method.
 
