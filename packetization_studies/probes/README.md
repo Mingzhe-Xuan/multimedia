@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker` or `phase` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase` or `complement` as the argument.
+
+`complement` runs 017's three fixed two-packet motion layouts, with native EP6 and a separate recursive reference per choice and repetition. It verifies the 674 decision file and reuses the 670 endpoints. Bounds are the maximum total score, the mean fixed-phase gap times three, and the tighter gap to the strongest single phase with identical activation.
 
 `phase` measures idea 014 on 225 fixed IID30 backgrounds. Read-only hooks capture the prediction and residual before clipping. A whole residual-label swap preserves each branch's marginal mask law. Export single and joint errors, cross terms, clipping and refresh effects, a clean successor and the additive threshold control. The receiver always uses the unmodified GRACE path.
 
