@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence` or `lifecases` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases` or `spatial` as the argument.
+
+`spatial` measures 011 on 225 anchor conditions with the true exterior and patch. Axes of `mse` are source, window, selector (centered motion then raw), repetition, left received, right received. Each selector uses the same non-selected packet labels outside the union and swaps its own selected sites with reserved inactive places. `gain_pp` is the analytically integrated frame effect at these anchors, conditional on the sampled exterior.
 
 `lifecases` reuses the checksum-pinned lost arm 669. It measures the paired received arm, then runs the three-loss control only when the A1 gap passes. The second panel uses the `triple_` prefix. Each nested summary has the same descriptive fields as `lifeline`. Use only top-level A1/A2 and decision for these stages.
 
