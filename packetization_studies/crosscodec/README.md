@@ -17,3 +17,12 @@ ssf2020-mse-5，另两档同理。额外权重放在 inputs/cross-v1 下并命�
 `git archive --format=tar.gz --mtime=@1798803757 HEAD:DCVC-family/DCVC-DC src` 归档为 dcvc.tar.gz，放入上述输入目录。
 dcvc.py 从发送端提取运动和上下文的量化整数，按收到的符号及可靠超先验重算每个空间先验，
 擦除位补零整数。每条路径分别传播重建帧、图像特征、运动特征及两种重建潜变量，全收时核对五项。
+
+## 本机复核
+
+将 external-756.tar.gz 和 cross-作业号.tar.gz 放在同一个目录，创建仅含各跨模型归档的
+sha256sum 格式清单（每行哈希和文件名），运行
+`python -m packetization_studies.crosscodec.report 目录 清单路径`。程序比对开发拟合、输入像素、
+外部轨迹、动作前缀及全收误差，生成 cross-summary.csv 和 cross-paired.csv。
+worst5 是逐视频 75 帧次中最低 4 项 PSNR 的均值。差值为 a 减 b，有 reference 时再减参考模型下的同项差值。
+matched8-iid30 行为长突发对差值的影响。区间按数据集分层、整视频配对重采样一万次。

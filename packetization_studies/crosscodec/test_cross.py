@@ -9,10 +9,30 @@ from packetization.codecs import Frame
 from packetization_studies.external import events
 from packetization_studies.probes.decision import PATHS, tree_maps
 from packetization_studies.probes import spec
-from . import concentrated, layouts
+from . import WEIGHTS, concentrated, layouts
 from .__main__ import replay
 from .adapters import SSF
-from .dcvc import restore
+from .dcvc import INTRA, restore
+from .report import intervals, measures, resample
+
+
+def test_weight_pins():
+    hashes = [INTRA, *WEIGHTS.values()]
+    assert len(set(hashes)) == 7
+    assert all(len(bytes.fromhex(v)) == 32 for v in hashes)
+    for level, sha in [(3, "9c8b998d"), (5, "1dd7d574"), (7, "4d867411")]:
+        assert WEIGHTS[f"ssf{level}"].startswith(sha)
+
+
+def test_summary():
+    e = np.full((2, 1, 1, 5, 15), .001)
+    e[1, 0, 0, 0, :4] = .01
+    x = measures(dict(mse=e, ssim=1-e, clean=np.full((2, 15), .0005)))
+    np.testing.assert_allclose(x[:, 0, 0, 0], [100, 7100/75])
+    np.testing.assert_allclose(x[:, 0, 0, 3], [30, 20])
+    w = resample(np.array(["a", "a", "b", "b"]), 100)
+    np.testing.assert_allclose(w[:, :2].sum(1), .5)
+    np.testing.assert_allclose(intervals(np.array([[1], [1], [-1], [-1]]), w), 0)
 
 
 def test_dcvc_spatial_prior():
