@@ -14,6 +14,7 @@ def main():
     sub.add_parser("quota").add_argument("run")
     sub.add_parser("prefix")
     sub.add_parser("cutpoint")
+    sub.add_parser("sequencer")
     args = parser.parse_args()
     root = Path(os.environ["PACKET_ROOT"])
     if args.study == "quota":
@@ -28,6 +29,10 @@ def main():
     if args.study == "cutpoint":
         from .cutpoint import run
         pins = ["support-652"]
+        result = run(root)
+    if args.study == "sequencer":
+        from .sequencer import run
+        pins = ["support-652","focal-668","sequence-670"]
         result = run(root)
     result.update(study=args.study, job=job, revision=os.environ["STUDY_REV"],
                   pins={k: PINS[k] for k in pins})
