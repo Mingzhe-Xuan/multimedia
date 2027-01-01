@@ -3,7 +3,7 @@ import pytest
 import torch
 
 from . import assignments, ste
-from .data import batch, traces
+from .data import TRAIN, TEST, batch, traces
 
 
 @pytest.mark.parametrize("channels", (224, 384))
@@ -26,8 +26,10 @@ def test_layouts(channels):
 
 
 def test_paired():
-    train = [torch.zeros(16, 3, 128, 192, dtype=torch.uint8)]*12
+    assert all(d % 128 == 0 for d in TRAIN+TEST)
+    train = [torch.zeros(16, 3, 256, 256, dtype=torch.uint8)]*12
     a, b = [batch(train, 9, 22, device="cpu") for _ in range(2)]
+    assert tuple(a[0].shape[-2:]) == TRAIN
     assert np.array_equal(a[-1], b[-1])
     assert not np.array_equal(a[-1], batch(train, 10, 22, device="cpu")[-1])
     x, y, z = traces("b"*64)

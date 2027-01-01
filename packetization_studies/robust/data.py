@@ -14,6 +14,9 @@ from packetization_studies.external.report import LOCK
 from packetization_studies.probes import source_list
 from . import BATCH, REPS
 
+TRAIN = (128, 256)
+TEST = (256, 256)
+
 
 def signature(x):
     return hashlib.sha256(x.tobytes()).hexdigest()
@@ -56,8 +59,8 @@ def load(root):
         frames = inputs(p)[10:]
         # Keep the aspect ratio by taking the central region of the aligned source.
         w, h = frames[0].size
-        left, top = (w-256)//2, (h-192)//2
-        clip = images([im.crop((left, top, left+256, top+192)) for im in frames])
+        left, top = (w-TEST[1])//2, (h-TEST[0])//2
+        clip = images([im.crop((left, top, left+TEST[1], top+TEST[0])) for im in frames])
         records.append((sha, dataset, signature(clip.numpy())))
         test.append(clip)
         ev.append(traces(sha))
@@ -73,10 +76,10 @@ def batch(train, seed, step, device="cuda"):
     for idx in rng.choice(len(train), BATCH, replace=False):
         seq = train[idx]
         t = rng.integers(len(seq)-2)
-        y = rng.integers(seq.size(2)-128+1)
-        x = rng.integers(seq.size(3)-192+1)
+        y = rng.integers(seq.size(2)-TRAIN[0]+1)
+        x = rng.integers(seq.size(3)-TRAIN[1]+1)
         flip = rng.integers(2)
-        patch = seq[t:t+3, :, y:y+128, x:x+192]
+        patch = seq[t:t+3, :, y:y+TRAIN[0], x:x+TRAIN[1]]
         clips.append(patch.flip(3) if flip else patch)
         rec.append([idx, t, y, x, flip])
     keep = rng.random((2, BATCH, 10)) >= .3

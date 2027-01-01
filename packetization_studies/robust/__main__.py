@@ -12,7 +12,7 @@ from packetization.configs import root
 from packetization.datasets import digest
 from packetization_studies.audit import require
 from . import BATCH, CHANNELS, LAYOUTS, REPS, SEEDS, STEPS, assignments
-from .data import batch, load
+from .data import TRAIN, TEST, batch, load
 from .models import Flow, GraceP, parameters
 
 
@@ -144,7 +144,8 @@ def main():
     params = parameters(codec)
     init = {k: v.detach().clone() for k, v in codec.net.state_dict().items()}
     # Exercise forward, backward and reset before reading the full panel.
-    fake = torch.rand((BATCH, 3, 3, 128, 192), device="cuda")
+    fake = torch.rand((BATCH, 3, 3, *TRAIN), device="cuda")
+    check(codec, torch.rand((BATCH, 2, 3, *TEST), device="cuda"))
     check(codec, fake)
     loss, _ = train_step(codec, 2, fake, torch.rand(2, BATCH, 10, device="cuda") > .3, 42)
     loss.backward()
