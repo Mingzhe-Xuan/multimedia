@@ -18,6 +18,7 @@ def main():
     sub.add_parser("regret")
     sub.add_parser("twfit")
     sub.add_parser("switch")
+    sub.add_parser("frontier")
     args = parser.parse_args()
     root = Path(os.environ["PACKET_ROOT"])
     if args.study == "quota":
@@ -48,6 +49,10 @@ def main():
     if args.study == "switch":
         from .switch import run
         pins = ["decision-706","decision_rev-708","support-652"]
+        result = run(root, job)
+    if args.study == "frontier":
+        from .frontier import run
+        pins = ["boundary-733","width-653","support-652"]
         result = run(root, job)
     result.update(study=args.study, job=job, revision=os.environ["STUDY_REV"],
                   pins={k: PINS[k] for k in pins})
