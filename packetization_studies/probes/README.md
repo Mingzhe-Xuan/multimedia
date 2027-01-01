@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass` or `checker` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker` or `phase` as the argument.
+
+`phase` measures idea 014 on 225 fixed IID30 backgrounds. Read-only hooks capture the prediction and residual before clipping. A whole residual-label swap preserves each branch's marginal mask law. Export single and joint errors, cross terms, clipping and refresh effects, a clean successor and the additive threshold control. The receiver always uses the unmodified GRACE path.
 
 `checker` uses one 64-row lookup per clean anchor for 015 A1. Labels and bit positions are A0, A1, A2, B0, B1, B2. Bits mean lost. An exact six-slot marginal integrates both orders, IID20, all 36 internal permutations and native starts. The seven rows in decomposition_pp are the number of lost slots, and the two columns separate unchanged and changed intact-half indicators.
 
