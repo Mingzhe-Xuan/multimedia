@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover` or `compass` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass` or `checker` as the argument.
+
+`checker` uses one 64-row lookup per clean anchor for 015 A1. Labels and bit positions are A0, A1, A2, B0, B1, B2. Bits mean lost. An exact six-slot marginal integrates both orders, IID20, all 36 internal permutations and native starts. The seven rows in decomposition_pp are the number of lost slots, and the two columns separate unchanged and changed intact-half indicators.
 
 `compass` measures 013 channel pairing under equal observation counts. The pulse table is fixed before the first erasure. A write-once per-anchor choice lock precedes all its interventions. `axes` gives horizontal and vertical mean squared displacement deviations. The paired RGB and displacement arrays are indexed by source, anchor, pairing, mask type (contiguous, stride 3, stride 4) and start. The stride-4 and negative dot-product comparisons are supplementary. The original stop rules use the first two masks only.
 
