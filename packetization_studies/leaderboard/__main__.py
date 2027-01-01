@@ -1,0 +1,161 @@
+"""Render development results. The manually audited status outside the markers is preserved."""
+from argparse import ArgumentParser
+from pathlib import Path
+
+import numpy as np
+
+from .data import CHANNELS, NAMES, check, panels, primary
+
+BEGIN = "<!-- BEGIN paired-development-v1 -->"
+END = "<!-- END paired-development-v1 -->"
+QUOTA = "idea_901"
+
+
+def table(headings, rows, text=2):
+    def line(fields):
+        return "| " + " | ".join(map(str, fields)) + " |"
+
+    check(all(len(row) == len(headings) for row in rows), "column mismatch")
+    return "\n".join([line(headings), line(["---"]*text + ["---:"]*(len(headings)-text)),
+                      *(line(row) for row in rows)])
+
+
+def ranking(counts):
+    """Equal denominators within each table. Rank before rounding."""
+    wins = sorted(counts, key=lambda k: (-counts[k], k))
+    for key in wins:
+        yield 1 + sum(v > counts[key] for v in counts.values()), key
+
+
+def label(name):
+    if name == QUOTA:
+        return "**901 固定分支配额**"
+    return name
+
+
+def quality(mse):
+    psnr = -10 * np.log10(mse)
+    return [f"{1000*mse.mean():.4f}", f"{psnr.mean():.3f}",
+            f"{np.quantile(psnr, .05):.3f}", f"{psnr.var():.3f}"]
+
+
+def overview(a, video):
+    methods = a["methods"].tolist()
+    n = a["clean_mse"].size
+    scores = dict(zip(methods, a["passed"].sum((1, 2, 3, 4)).tolist()))
+    top = max(scores.values())
+    winners = a["passed"].sum((1, 3, 4)).max(0)
+    quality_rows, costs, breakdown = [], [], []
+    for rank, name in ranking(scores):
+        i = methods.index(name)
+        mark = [rank, label(name)]
+        hits = scores[name]
+        quality_rows.append([*mark, hits, f"**{100*hits/n:.3f}**", f"{100*(hits-top)/n:+.3f}",
+                             *quality(a["mse"][i]), f"{a['ssim'][i].mean():.5f}"])
+        budget = [*mark, f"{a['bpp'][i].mean():.6f}", f"{a['selector_bytes'][i].mean():.2f}",
+                  f"{a['selection_ms'][i].mean():.3f}", f"{a['receive_ms'][i].mean():.3f}", 0]
+        if not video:
+            budget.append(f"{1000*a['crop_mse'][i].mean():.4f}")
+        costs.append(budget)
+        cells = []
+        for hit, high in zip(a["passed"][i].sum((0, 2, 3)), winners):
+            pct = f"{hit*100*len(CHANNELS)/n:.2f}"
+            cells.append(f"**{pct}**" if hit == high else pct)
+        breakdown.append([*mark, *cells])
+    keys = ["名次", "方法"]
+    costs_head = [*keys, "估计 bpp", "选择 B", "发送 ms", "接收 ms", "解码失败"]
+    if not video:
+        costs_head.append("裁切 MSE ×10³")
+    return "\n\n".join([
+        table([*keys, "达标数", "达标率 % ↑", "距首位 pp", "MSE ×10³ ↓", "PSNR ↑", "P05 ↑",
+               "方差 ↓", "SSIM ↑"], quality_rows),
+        "#### 各信道达标率（%）", "按总榜排序，粗体为所在列最高值，含并列。",
+        table([*keys, *CHANNELS], breakdown),
+        "#### 码率、信令和布局耗时", table(costs_head, costs)
+    ])
+
+
+def tag(name):
+    if name == QUOTA:
+        return "固定配额"
+    if name in NAMES:
+        return "公共"
+    if name.startswith("006/"):
+        return "006 预登记" if name == "006/prefix·C1" else "006 对照"
+    if name.startswith("009/"):
+        return "009 预登记" if name == "009/adaptive" else "009 对照"
+    return "固定布局"
+
+
+def detail(channel, clean, arms):
+    counts = {k: int((v <= 2*clean).sum()) for k, v in arms.items()}
+    best = max(counts.values())
+    n = clean.size
+    rows = []
+    for rank, name in ranking(counts):
+        hits, arr = counts[name], arms[name]
+        label_text = label(name)
+        if tag(name).endswith("预登记"):
+            label_text = f"**{label_text}**"
+        rows.append([rank, label_text, tag(name), hits, f"{100*hits/n:.3f}",
+                     f"{100*(hits-best)/n:+.3f}", *quality(arr)])
+    head = ["名次", "方法", "来源", "达标数", "达标率 %", "距首位 pp", "MSE ×10³", "PSNR", "P05", "方差"]
+    return "\n\n".join([f"### {channel} · {len(rows)} 项", table(head, rows, text=3)])
+
+
+def section(root):
+    v, im = primary(root)
+    results = {c: (x, y) for c, x, y in panels(root, v)}
+    return "\n\n".join([
+        BEGIN,
+        "## GRACE 开发集 · 九信道总榜",
+        "25 个源视频，每种信道 3 条轨迹，每条 15 个 P 帧，**每项 10,125 帧**。"
+        "GRACE 2048，10 个逻辑包，另有独立刷新事件。"
+        "[14 项公共基线](experiments/p3-grace.md)与[本项目 901 固定分支配额](experiments/quota.md)同场比较。"
+        "901 是针对性基线，不计作新策略达标。两项领先布局只相差 1 帧。",
+        overview(v, True),
+        "## ResiComp 开发集 · Kodak",
+        "[16 张图像](experiments/p3-kodak.md)，9 个信道，各重复 3 次，**每项 432 次**。"
+        "IntraSlice，λ = 0.0017，每图 10 个逻辑包。主表为填充域。"
+        "图像用于快速诊断，不计入视频验收。",
+        overview(im, False),
+        "## GRACE 开发集 · 单信道扩展对照",
+        "每项 1,125 帧，含公共基线、901 及有该信道完整配对回放的研究布局和选择器。"
+        "各方法使用相同的 25 源与三重复，同一窗口的三重复共用窗首动作。"
+        "每个选择器按留一源记录选择整条五帧轨迹，禁止事后择优。"
+        "只有开发期预登记的主要选择器加粗标示，**均未通过动机审核**。"
+        "排名表示本次开发样本的观测值，不能代替验证集或终验。",
+        "固定布局对应 [002](experiments/idea_002.md)、[009](experiments/idea_009.md)和"
+        "[010](experiments/idea_010.md)。[006](experiments/idea_006.md) 的 C0、C1 是集中方向，"
+        "两方向分别计分。009 的 N/M 为交替两端，R/L 为固定一侧。"
+        "只保留可用发送端信息的对照，不含特权特征、镜像平均、人工擦除或 Oracle。"
+        "该批干预逐帧保留 MSE，故可复算 PSNR、P05 与方差。"
+        "缺少统一的 SSIM、LPIPS、布局时间和序列化字节测量，不从其他布局填补。",
+        *(detail(channel, *results[channel]) for channel in ("iid30", "EP6", "iid10")),
+        END,
+    ])
+
+
+def update(doc, block):
+    check(doc.count(BEGIN) == doc.count(END) == 1 and doc.index(BEGIN) < doc.index(END),
+          "missing or repeated markers")
+    return doc[:doc.index(BEGIN)] + block + doc[doc.index(END)+len(END):]
+
+
+def main():
+    cli = ArgumentParser()
+    cli.add_argument("--reports", type=Path, default=Path(".packetlab/reports"))
+    cli.add_argument("--check", action="store_true", help="fail on stale documentation")
+    args = cli.parse_args()
+    path = Path("docs/research/packetization/leaderboard.md")
+    current = path.read_text(encoding="utf8")
+    new = update(current, section(args.reports))
+    if args.check:
+        check(new == current, "stale leaderboard")
+    elif new != current:
+        path.write_text(new, encoding="utf8")
+    print("v1 development tables verified", path)
+
+
+if __name__ == "__main__":
+    main()
