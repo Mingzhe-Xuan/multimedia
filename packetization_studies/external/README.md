@@ -41,3 +41,15 @@ across methods. Features and decisions are invariant across network traces.
 This offline path replay does not measure live latency or traffic. The
 original [benchmark](../../docs/research/packetization/benchmark.md)
 and its acceptance gate remain separate.
+
+After checking the SFTP copy against the job's SHA-256 output, audit it locally
+with `python -m packetization_studies.external.report ARCHIVE SHA256`.
+The default lock hash is for [job 756](../../docs/research/packetization/experiments/external_006_024.md).
+For a new run set `--lock` to the SHA-256 printed before decoding. The CSV
+has one row per video, channel, repeat and method. The adjacent JSON includes all source counts,
+mean quality, paired score differences and comparisons with the same video's
+IID30 results. Intervals use 10,000 video draws and seed 314159. A flip requires
+both a strict win and a strict loss across five repeats for the same source.
+The two matched comparisons keep every source, repetition and refresh bit
+paired. EP6 and IID use different loss laws, so their differences include
+changes in loss rate. All channel comparisons are exploratory.

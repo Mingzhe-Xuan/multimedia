@@ -69,3 +69,23 @@ def test_pinned_choices(tmp_path):
             target.mkdir(parents=True)
             shutil.copyfile(src/(name+".tar.gz"), target/"controls.tar.gz")
         verify(tmp_path, src)
+
+
+def test_replay_audit():
+    from .report import audit, compare
+    rng = np.random.default_rng(21)
+    features = rng.normal(size=(3, 15, 4))
+    y = np.zeros((9, 6, 32, 5))
+    model = fit(features, y)
+    a = predict(model, features[0])
+    e = events("test")
+    row = dict(dataset="sample", sample="a", feature=features[0], actions=a, events=e,
+               clean=np.ones(15), layout=np.zeros((15, 2)), sha="test",
+               mse=np.ones((6, 8, R, 15)), ssim=np.ones((6, 8, R, 15)))
+    audit(row, ["sample", "a"], model)
+    table = compare({k: np.stack([v, v]) for k, v in row.items()})
+    assert table["matched8"]["gap_change_pp"] == [0., 0., 0.]
+    assert table["matched8"]["mean_run"] > table["matched2"]["mean_run"]
+    row["mse"][0, 4, 0, 0] += 1
+    with pytest.raises(ValueError, match="prefix changed"):
+        audit(row, ["sample", "a"], model)
