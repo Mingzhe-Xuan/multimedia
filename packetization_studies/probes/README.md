@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support` `width` `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial` or `recover` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover` or `compass` as the argument.
+
+`compass` measures 013 channel pairing under equal observation counts. The pulse table is fixed before the first erasure. A write-once per-anchor choice lock precedes all its interventions. `axes` gives horizontal and vertical mean squared displacement deviations. The paired RGB and displacement arrays are indexed by source, anchor, pairing, mask type (contiguous, stride 3, stride 4) and start. The stride-4 and negative dot-product comparisons are supplementary. The original stop rules use the first two masks only.
 
 `recover` runs the eight fixed 010 B controls over all 1125 paired development frames each. It verifies locked assignments and matches jobs 636, 650, 652, 669 and 671. The ceiling sums one maximum per window over three repeats. Only if that ceiling clears existing deployable results are additional source-held-out fits computed. The supplementary 006 controls include both directions of all eight rules.
 
