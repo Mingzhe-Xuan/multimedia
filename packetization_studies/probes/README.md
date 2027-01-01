@@ -2,7 +2,9 @@
 
 These are diagnostic interventions under the [registered protocol](../../docs/research/packetization/benchmark.md). They cannot be used for candidate selection on held-out inputs. The only input list is the ordered GRACE development split. Model weights, setup, encoder seeds, clean references and the native decoder come from the frozen v1 benchmark. No candidate runs here.
 
-Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport`, `edges` or `pulse` as the argument.
+Submit from the repository after synchronizing the commit, with at most two GPUs active. Each call uses one GPU. Use `interaction`, `order`, `coupling`, `drift`, `support`, `width`, `breadth`, `regions`, `spectrum`, `focal`, `lifeline`, `sequence`, `lifecases`, `spatial`, `recover`, `compass`, `checker`, `phase`, `complement`, `variance`, `refresh`, `history`, `branches`, `moments`, `neighbor`, `transport`, `edges`, `pulse` or `decision` as the argument.
+
+For 024, `decision` expands the actual 62 nonempty D/C0 action prefixes inside each five-frame GRACE window. `indices` maps the 32 complete schedules to the five nodes on their own forward paths. The bound chooses one schedule per window shared by all three repetitions. A separate two-repetition selector scores only the held-out repetition. The four-cell interaction excludes the predecessor's reward and retains the common denominator across strata.
 
 For 023, `pulse` computes impulse responses of the frozen residual decoder, including the original dequantizer. The development-only A0 test matches nine of eighteen channels by estimated initial disturbance and bounds the possible differences after each first active disagreement. The box and shifted-channel comparisons are kept separate. It never uses an empirical erasure outcome for the choice.
 
