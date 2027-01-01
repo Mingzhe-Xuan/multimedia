@@ -94,6 +94,16 @@ def play(codec, frames, events, original):
     return dict(mse=result, **{k: np.stack([v[k] for v in rows]) for k in rows[0]})
 
 
+def verify_controls(counts, masks):
+    # 667 stored [pooled, C0, C1]. Both physical directions enter 010, pooled does not.
+    require(counts.shape == (8, 2, 25) and masks.shape == (8, 25, 3) and
+            hashlib.sha256(counts.astype("<i8").tobytes()).hexdigest() ==
+            "24e7615c0a792a6a686f66bb14c08c7987fbe62dcd4e355705e560edd15a80a2" and
+            hashlib.sha256(masks.astype("u1").tobytes()).hexdigest() ==
+            "197f08577adc9c4a5d5eaeb61c8e69af72d944cd7d0612e57966fe1943fbfc9f",
+            "changed 667 outcomes or actions")
+
+
 def fit_prefix(x, i, summary):
     names = list(x["methods"])
     y = x["passed"][:, :, i].reshape(len(names), 25, 3, 3, 5)
@@ -101,8 +111,7 @@ def fit_prefix(x, i, summary):
     c = y[[names.index("global_energy"), names.index("global_energy_rev")]].sum((2, 4))
     masks = choices(summary, d, c, .3)[:len(RULES)]
     counts = (d + masks[:, None]*(c-d)[None]).sum(-1)
-    require(counts.shape == (len(RULES), 2, 25) and counts.sum(-1).max() == 607,
-            "source-held-out controls changed")
+    verify_controls(counts, masks)
     return counts, masks
 
 

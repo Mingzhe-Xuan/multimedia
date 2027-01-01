@@ -3,7 +3,7 @@ import pytest
 
 from packetization.strategies import Spec
 from .lifeline import CORE, MV, variants
-from .recover import ARMS, policies, assess
+from .recover import ARMS, policies, assess, verify_controls
 
 
 @pytest.mark.parametrize("h,w", [(3, 3), (7, 11), (8, 10)])
@@ -39,3 +39,13 @@ def test_shared_three_path_choice():
     result = assess(y, y.astype(float), names, f, ctl)
     assert result["oracle"] == 1125
     assert not result["decision"] and len(result["fits"]) == 16
+
+
+@pytest.mark.parametrize("peak", [607, 620])
+def test_correct_total_cannot_hide_source_mismatch(peak):
+    counts = np.zeros((8, 2, 25), int)
+    counts[4, 0, :] = peak//25
+    counts[4, 0, :peak % 25] += 1
+    assert counts.sum(-1).max() == peak
+    with pytest.raises(ValueError, match="667"):
+        verify_controls(counts, np.zeros((8, 25, 3)))
