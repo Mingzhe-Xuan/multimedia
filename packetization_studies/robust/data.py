@@ -85,19 +85,25 @@ def delivery(rng, batch_size):
     return rng.random((2, batch_size, 10)).argsort(2) >= lost[..., None]
 
 
-def batch(train, seed, step, device="cuda"):
+def draws(size, seed, step):
     rng = np.random.default_rng([seed, step])
-    clips, rec = [], []
-    for idx in rng.choice(len(train), BATCH, replace=False):
-        seq = train[idx]
-        t = rng.integers(len(seq)-2)
-        y = rng.integers(seq.size(2)-TRAIN[0]+1)
-        x = rng.integers(seq.size(3)-TRAIN[1]+1)
-        flip = rng.integers(2)
-        patch = seq[t:t+3, :, y:y+TRAIN[0], x:x+TRAIN[1]]
-        clips.append(patch.flip(3) if flip else patch)
-        rec.append([idx, t, y, x, flip])
+    # Replay the 512-arm RNG consumption before all non-ID draws.
+    indices = rng.choice(512 if size == 2048 else size, BATCH, replace=False)
+    if size == 2048:
+        indices = np.random.default_rng([seed, step, 2048]).choice(size, BATCH, replace=False)
+    rec = []
+    for idx in indices:
+        rec.append([idx, rng.integers(5), rng.integers(257-TRAIN[0]),
+                    rng.integers(449-TRAIN[1]), rng.integers(2)])
     keep = delivery(rng, BATCH)
     salt = int(rng.integers(2**31))
-    return (torch.stack(clips).to(device).float()/255, torch.tensor(keep, device=device),
-            salt, np.r_[np.ravel(rec), keep.ravel(), salt].astype(np.int64))
+    return rec, keep, salt, np.r_[np.ravel(rec), keep.ravel(), salt].astype(np.int64)
+
+
+def batch(train, seed, step, device="cuda"):
+    rec, keep, salt, record = draws(len(train), seed, step)
+    clips = []
+    for idx, t, y, x, flip in rec:
+        patch = train[idx][t:t+3, :, y:y+TRAIN[0], x:x+TRAIN[1]]
+        clips.append(patch.flip(3) if flip else patch)
+    return torch.stack(clips).to(device).float()/255, torch.tensor(keep, device=device), salt, record

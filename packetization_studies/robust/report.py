@@ -51,7 +51,7 @@ def metrics(row, full):
     return panel
 
 
-def read(path, sha):
+def read(path, sha, count=COUNT):
     require(hashlib.sha256(path.read_bytes()).hexdigest() == sha, "archive digest")
     with tarfile.open(path) as ar:
         entries = [f for f in ar if f.isfile()]
@@ -63,8 +63,8 @@ def read(path, sha):
                 and cfg["layouts"] == list(LAYOUTS) and cfg["seeds"] == list(SEEDS)
                 and cfg["channels"] == list(CHANNELS), "lock")
         sources, labels, pixels = zip(*cfg["samples"])
-        require(len(set(sources)) == 96 and len(cfg["train"]) == COUNT
-                and len({s[0] for s in cfg["train"]}) == COUNT and
+        require(len(set(sources)) == 96 and len(cfg["train"]) == count
+                and len({s[0] for s in cfg["train"]}) == count and
                 np.array_equal(labels, np.tile(DATASETS, 32)), "sources")
         def arrays(name):
             raw = ar.extractfile(files[name+".npz"]).read()
@@ -176,7 +176,7 @@ def main():
         rows = list(csv.DictReader(file))
     require(len(rows) == 1080, "number of curve points")
     page = Path(__file__).with_name("curves.html").read_text(encoding="utf8")
-    (args.folder/"robust.html").write_text(page.replace("__ROWS__", json.dumps(rows)).replace("__LR__", str(PLAN["lr"])), encoding="utf8")
+    (args.folder/"robust.html").write_text(page.replace("__COUNT__", str(COUNT)).replace("__ROWS__", json.dumps(rows)).replace("__LR__", str(PLAN["lr"])), encoding="utf8")
 
 
 if __name__ == "__main__":

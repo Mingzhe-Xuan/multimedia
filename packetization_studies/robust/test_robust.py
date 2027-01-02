@@ -40,6 +40,35 @@ def test_paired():
     assert (x <= y).all() and np.array_equal(x.sum((1, 2)), z.sum((1, 2)))
 
 
+def test_nested_scale():
+    from .vimeo import subset
+    from .data import draws
+    pool = list(range(64612))
+    expanded = subset(pool, 2048)
+    assert len(set(expanded)) == 2048 and expanded[:512] == subset(pool, 512)
+    with pytest.raises(ValueError):
+        subset(pool, 513)
+    for step in (1, 32, 128, 256, 512):
+        a, b = [draws(size, 2027, step) for size in (512, 2048)]
+        ids = np.array(b[0])[:, 0]
+        assert len(set(ids)) == BATCH and 512 <= max(ids) < 2048
+        np.testing.assert_array_equal(np.array(a[0])[:, 1:], np.array(b[0])[:, 1:])
+        np.testing.assert_array_equal(a[1], b[1])
+        assert a[2] == b[2]
+
+
+def test_scale_contrasts():
+    from .scale import measures, contrasts
+    x = np.zeros((5, 5, 3, 7, 4, 3, 8))
+    x[:, 4, :, :, 1, 0, 0] = 3
+    x[1:, 1, :, :, 1, 0, 0] = 5
+    values = measures(x)
+    assert values["control_end"].shape == (4, 3, 7)
+    np.testing.assert_array_equal(values["control_end"][1], 2)
+    np.testing.assert_array_equal(values["uniform"][1], 1.25)
+    np.testing.assert_array_equal(dict(contrasts(values["end"]))["random-concentration"], -5)
+
+
 def test_loss_distribution():
     mask = delivery(np.random.default_rng(8761), 100000)
     freq = np.bincount((~mask).sum(-1).ravel())/200000

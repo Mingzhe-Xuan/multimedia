@@ -1,5 +1,6 @@
 """Indexed access to the public Kaggle Vimeo-90K septuplet ZIP64."""
 import hashlib
+import os
 from pathlib import Path
 import random
 import re
@@ -10,7 +11,7 @@ import zlib
 URL = "https://www.kaggle.com/api/v1/datasets/download/wangyifeifei/vimeoooooo"
 LIST_SHA = "bf4b60d728fc1af9454ca6c9c475918c3d2309d3b35c6b7eb7d002079576e0e4"
 INDEX_SHA = "d7efe99d5184342fd675a316a31069963deee42d65ee598b00db6c428539c7f4"
-COUNT = 512
+COUNT = {"512": 512, "2048": 2048}[os.environ.get("VIMEO_COUNT", "512")]
 
 
 def check(flag):
@@ -31,7 +32,7 @@ def member(buf, pos, name):
     return data, start+size
 
 
-def selection(lists):
+def selection(lists, count=COUNT):
     check(hashlib.sha256(lists).hexdigest() == LIST_SHA)
     _, p = member(lists, 0, "readme.txt")
     test, p = member(lists, p, "sep_testlist.txt")
@@ -39,7 +40,14 @@ def selection(lists):
     pool, held = train.decode().splitlines(), test.decode().splitlines()
     check(p == len(lists) and len(pool) == len(set(pool)) == 64612
           and len(held) == len(set(held)) == 7824 and set(pool).isdisjoint(held))
-    return random.Random(73177).sample(pool, COUNT)
+    return subset(pool, count)
+
+
+def subset(pool, count):
+    check(count in (512, 2048))
+    ids = random.Random(73177).sample(pool, 2048)
+    check(ids[:512] == random.Random(73177).sample(pool, 512))
+    return ids[:count]
 
 
 def ranges(lists, index):
@@ -78,4 +86,5 @@ def read_clip(buf, key):
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     files = [(folder/("vimeo."+k)).read_bytes() for k in ("lists", "index")]
-    (folder/"ranges.txt").write_bytes(("\n".join(ranges(*files))+"\n").encode())
+    name = "ranges.txt" if COUNT == 512 else "ranges2048.txt"
+    (folder/name).write_bytes(("\n".join(ranges(*files))+"\n").encode())
